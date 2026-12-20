@@ -86,13 +86,16 @@ function catchPest(pest, byDog) {
 
 
 /* ============ navigasi Bobi: peta kotak + A* + jalur lurus tercepat (tanpa menabrak) ============ */
-const NAV = { x0: -9, z0: -9, x1: 15, z1: 13, c: 0.4, R: 0.45, W: 0, H: 0, g: null, circles: [], rects: [] };
+const NAV = { x0: -9, z0: -9, x1: 15, z1: 13, c: 0.4, R: 0.42, W: 0, H: 0, g: null, circles: [], rects: [] };
 function buildNav() {
   const N = NAV; N.W = Math.ceil((N.x1 - N.x0) / N.c); N.H = Math.ceil((N.z1 - N.z0) / N.c);
   const C = [[HOUSE.x, HOUSE.z, 1.45], [POND.x, POND.z, POND.r + 0.5], [-FX + 1.2, -FZ - 0.9, 0.75], [-FX, -FZ, 0.3], [FX, -FZ, 0.3], [-FX, FZ, 0.3]];
   TREES.forEach(t => C.push([t[0], t[1], 0.3 * t[2] + 0.1]));
   LAMPS.forEach(l => C.push([l.x, l.z, 0.28]));
-  const Rr = [[-3.98, -3.98, 3.98, 3.98], [-FX - 0.1, -FZ - 0.1, FX + 0.1, -FZ + 0.1], [-FX - 0.1, -FZ - 0.1, -FX + 0.1, FZ + 0.1]];
+  // kebun tidak lagi satu blok tertutup: Bobi boleh masuk. Rintangan hanya 4 pilar altar, petak terkunci (batu), dan tanaman.
+  const Rr = [[-FX - 0.1, -FZ - 0.1, FX + 0.1, -FZ + 0.1], [-FX - 0.1, -FZ - 0.1, -FX + 0.1, FZ + 0.1]];
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(q => C.push([q[0], q[1], 0.62]));
+  { const np = getLoc().plots, pl = plotsOfLoc(); for (let i = 0; i < np; i++) { const q = plotPos(i, np); if (!pl[i].unlocked) C.push([q.x, q.z, 0.55]); else if (pl[i].cropId) C.push([q.x, q.z, 0.45]); } }
   if (state.locId === 'kilat') C.push([FX + 1.4, FZ - 0.8, 0.2]);
   if (state.locId === 'kaca') Rr.push([-FX - 0.3, -FZ - 0.3, FX + 0.1, -FZ - 0.1], [-FX - 0.3, -FZ - 0.3, -FX - 0.1, FZ + 0.1]);
   N.circles = C; N.rects = Rr; N.g = new Uint8Array(N.W * N.H);
@@ -169,3 +172,5 @@ function navPush(p) {
   p.x = clamp(p.x, N.x0 + 0.5, N.x1 - 0.5); p.z = clamp(p.z, N.z0 + 0.5, N.z1 - 0.5);
 }
 const PATROL_SPOTS = [[6.2, 4.4], [6.6, 0.6], [5.6, -3.6], [1.0, 6.2], [-3.4, 6.2], [-6.4, 4.0], [-6.2, -3.2], [-1.2, -6.2]];
+// titik patroli di dalam kebun (dilewati otomatis bila terhalang tanaman)
+PATROL_SPOTS.push([3, 3], [3, -1], [-1, 3], [1, -3], [-3, 1], [3, 1], [-3, -3]);

@@ -91,7 +91,7 @@ function rgba(hex, a) { const c = new T.Color(hex); return `rgba(${Math.round(c.
 /* satu sambaran. target = {x, z, slot?, mut, sz} → petir turun TEPAT ke tanaman itu dengan warna mutasinya */
 function strikeAt(tg) {
   const pal = boltPal(tg.mut, tg.sz), tx = tg.x, tz = tg.z, ty = tg.y != null ? tg.y : 0.9;
-  const from = new T.Vector3(tx + rand(-0.9, 0.9), 10.5, tz + rand(-0.9, 0.9)), to = new T.Vector3(tx, ty, tz);
+  const J = tg.jit != null ? tg.jit : 0.9, from = new T.Vector3(tx + rand(-J, J), tg.fy != null ? tg.fy : 10.5, tz + rand(-J, J)), to = new T.Vector3(tx, ty, tz);
   const grp = makeBolt(from, to, pal); scene.add(grp);
   bolts.push({ grp, t: 0, life: 0.6, rainbow: pal.rainbow });
   strikeGlow.position.set(tx, ty * 0.6, tz); strikeGlow.material.color.set(pal.color);

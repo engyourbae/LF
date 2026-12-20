@@ -13,8 +13,11 @@ scene.background = new T.Color('#bcd9ee');
 const camera = new T.OrthographicCamera(-10, 10, 6, -6, 1, 120);
 const CAM_DIR = new T.Vector3(1, 0.95, 1).normalize();
 camera.position.copy(CAM_DIR.clone().multiplyScalar(48)); camera.lookAt(0, 0.4, 0);
+/* mode landscape paksa: di HP yang masih portrait, game diputar 90 derajat lewat CSS (lihat screen.js) */
+function FLmode() { return coarse && window.innerHeight > window.innerWidth; }
+function viewSize() { return FLmode() ? { W: window.innerHeight, H: window.innerWidth, fl: true } : { W: window.innerWidth, H: window.innerHeight, fl: false }; }
 function resize() {
-  const W = window.innerWidth, H = window.innerHeight, asp = W / H;
+  const vs = viewSize(), W = vs.W, H = vs.H, asp = W / H;
   renderer.setSize(W, H, false);
   const vh = Math.max(9.8, 19.5 / asp), vw = vh * asp;
   camera.left = -vw / 2; camera.right = vw / 2; camera.top = vh / 2 - 0.2; camera.bottom = -vh / 2 - 0.2;

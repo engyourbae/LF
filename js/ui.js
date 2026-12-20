@@ -1,12 +1,20 @@
 /* ============================ UI ============================ */
 const $ = id => document.getElementById(id);
-function showToast(msg) {
-  state.toast = { t: 2.6 };
-  $('toastBox').innerHTML = `<div class="toast">${msg}</div>`;
+/* notifikasi kaca (glass) bertumpuk: ikon vektor + teks, hilang sendiri */
+const TOAST_ICONS = [[/belum cukup|butuh/i, 'lock'], [/level/i, 'star'], [/berlian/i, 'gem'], [/hujan/i, 'rain'], [/badai|petir/i, 'storm'], [/bobi|hama/i, 'dog'],
+  [/koin/i, 'coin'], [/siram/i, 'drop'], [/panen/i, 'basket'], [/pilar|pajang|dilepas/i, 'vase'], [/petak|lokasi/i, 'fence'], [/benih/i, 'seedling']];
+function showToast(msg, icon) {
+  const box = $('toastBox'); if (!box) return;
+  let nm = icon; if (!nm) { const f = TOAST_ICONS.find(r => r[0].test(msg)); nm = f ? f[1] : 'sparkle'; }
+  const el = document.createElement('div'); el.className = 'toast';
+  el.innerHTML = `<i class="ti">${ic(nm, 22)}</i><span>${msg}</span>`;
+  box.appendChild(el);
+  while (box.children.length > 3) box.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 280); }, 2600);
 }
-function showBanner(title, sub, color) {
+function showBanner(title, sub, color, icon) {
   const b = $('banner'); b.style.setProperty('--bc', color || '#ffd24a');
-  b.innerHTML = `<div class="bn-in"><small>${sub || ''}</small><b>${title}</b></div>`;
+  b.innerHTML = `<div class="bn-in"><i class="bn-ic">${ic(icon || 'sparkle', 32)}</i><div class="bn-tx"><small>${sub || ''}</small><b>${title}</b></div></div>`;
   b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
 }
 function openModal(id) { ensureAudio(); $(id).classList.add('open'); }
@@ -29,7 +37,7 @@ function renderLocRail() {
     const unlocked = state.unlockedLocs.includes(loc.id);
     const btn = document.createElement('button');
     btn.className = 'loc-btn' + (state.locId === loc.id ? ' active' : '') + (unlocked ? '' : ' locked');
-    btn.innerHTML = unlocked ? `${loc.name}<small>${loc.sub}</small>` : `🔒 ${loc.name}<small>${loc.unlockCost} koin</small>`;
+    btn.innerHTML = unlocked ? `${loc.name}<small>${loc.sub}</small>` : `${ic('lock', 13)} ${loc.name}<small>${loc.unlockCost} koin</small>`;
     btn.onclick = () => {
       ensureAudio();
       if (!unlocked) {
@@ -96,7 +104,7 @@ let bagFilter = 'all';
 function setBagFilter(f) { bagFilter = f; renderBag(); }
 function renderBag() {
   const list = sorted(bagFilter), tot = state.bag.reduce((a, b) => a + b.kg, 0);
-  let h = `<div class="sumbar"><span>🎒 <b>${state.bag.length}</b>/${BAG_MAX} item</span><span>⚖ ${fmtKg(tot)}</span><span>✨ ${state.bag.filter(i => i.mut).length} mutasi</span></div>` + tabsHTML(bagFilter, 'setBagFilter');
+  let h = `<div class="sumbar"><span>${ic('bag', 16)} <b>${state.bag.length}</b>/${BAG_MAX} item</span><span>${ic('weight', 16)} ${fmtKg(tot)}</span><span>${ic('sparkle', 16)} ${state.bag.filter(i => i.mut).length} mutasi</span></div>` + tabsHTML(bagFilter, 'setBagFilter');
   if (!list.length) h += `<div class="empty">${state.bag.length ? 'Tidak ada item di kategori ini.' : 'Tas masih kosong. Tanam, siram, lalu panen dulu!'}</div>`;
   h += '<div class="bag-list">' + list.map(it => {
     const m = getMut(it.mut), c = getCrop(it.crop), pi = pillarOf(it.id);
@@ -105,7 +113,7 @@ function renderBag() {
     const ukuran = it.sz ? `${SIZES[it.sz].name} <small>(berat ×${SIZES[it.sz].kg})</small>` : 'Normal';
     return `<div class="bag-row${m ? ' m t' + m.tier : ''}${it.sz ? ' big' : ''}">${thumbHTML(it, 'item', 'md')}` +
       `<div class="bi"><div class="bn">${itemName(it)} <span class="chip">${itemKind(it)}</span>${pi >= 0 ? `<span class="chip on">Pilar ${pi + 1}</span>` : ''}</div>` +
-      `<div class="bd"><span>⚖ Berat: <b>${fmtKg(it.kg)}</b></span><span>Status: ${status}</span><span>Warna: ${warna}</span><span>Ukuran: ${ukuran}</span></div></div>` +
+      `<div class="bd"><span>${ic('weight', 14)} Berat: <b>${fmtKg(it.kg)}</b></span><span>Status: ${status}</span><span>Warna: ${warna}</span><span>Ukuran: ${ukuran}</span></div></div>` +
       `<div class="ba"><button class="btn mini" onclick="quickDisplay(${it.id})">${pi >= 0 ? 'Lepas' : 'Pajang'}</button><button class="btn mini ghost" ${pi >= 0 ? 'disabled' : ''} onclick="dropItem(${it.id})">Buang</button></div></div>`;
   }).join('') + '</div>';
   $('bagBody').innerHTML = h; hydrate($('bagBody'));
@@ -133,11 +141,11 @@ function pickStage(i) { stagePick = i; renderStage(); }
 function pct(x) { return (x * 100).toLocaleString('id-ID', { minimumFractionDigits: x < 0.01 ? 2 : 1, maximumFractionDigits: x < 0.01 ? 2 : 1 }) + '%'; }
 function renderStage() {
   const L = pillarLuck(), loc = getLoc(), body = $('stageBody');
-  let h = `<div class="sumbar"><span>💰 Buff koin <b>+${Math.round(stageBuff() * 100)}%</b></span><span>🍀 Keberuntungan <b>${L.toFixed(2)}</b></span></div>`;
+  let h = `<div class="sumbar"><span>${ic('coin', 16)} Buff koin <b>+${Math.round(stageBuff() * 100)}%</b></span><span>${ic('clover', 16)} Keberuntungan <b>${L.toFixed(2)}</b></span></div>`;
   if (stagePick != null) {
     const used = new Set(state.display.filter((x, k) => k !== stagePick && x != null)), list = sorted('all').filter(it => !used.has(it.id));
     h += `<div class="mh2"><b>Pilih untuk Pilar ${stagePick + 1}</b><button class="btn mini ghost" onclick="stagePick=null;renderStage()">Batal</button></div>`;
-    h += list.length ? '<div class="pick-grid">' + list.map(it => `<button class="pick" onclick="setStage(${stagePick},${it.id})">${thumbHTML(it, 'item', 'sm')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% • 🍀${itemLuck(it).toFixed(2)}</small></button>`).join('') + '</div>'
+    h += list.length ? '<div class="pick-grid">' + list.map(it => `<button class="pick" onclick="setStage(${stagePick},${it.id})">${thumbHTML(it, 'item', 'sm')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% • ${ic('clover', 11)}${itemLuck(it).toFixed(2)}</small></button>`).join('') + '</div>'
       : '<div class="empty">Belum ada hasil panen untuk dipajang.</div>';
     body.innerHTML = h; hydrate(body); return;
   }
@@ -145,7 +153,7 @@ function renderStage() {
   for (let i = 0; i < 4; i++) {
     const it = state.display[i] != null ? itemOf(state.display[i]) : null;
     h += `<div class="pillar-card${it ? '' : ' empty'}"><div class="pt">Pilar ${i + 1}</div>` +
-      (it ? `${thumbHTML(it, 'item', 'md')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% koin • 🍀${itemLuck(it).toFixed(2)}</small>` : '<div class="ph">＋</div><small>Kosong</small>') +
+      (it ? `${thumbHTML(it, 'item', 'md')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% koin • ${ic('clover', 11)}${itemLuck(it).toFixed(2)}</small>` : '<div class="ph">' + ic('plus', 26) + '</div><small>Kosong</small>') +
       `<div class="pa"><button class="btn mini" onclick="pickStage(${i})">${it ? 'Ganti' : 'Pilih'}</button>${it ? `<button class="btn mini ghost" onclick="setStage(${i},null)">Lepas</button>` : ''}</div></div>`;
   }
   h += '</div>';
@@ -166,7 +174,7 @@ function renderShow() {
   const list = sorted(showFilter);
   let h = '<div class="collect">' + MUTATIONS.map(m => `<span class="cc${state.seen[m.id] ? ' got' : ''}" style="--mc:${m.color}" title="${m.name}">${dot(m.color)}${state.seen[m.id] ? m.name : '???'}</span>`).join('') + '</div>';
   const sec = CROPS.filter(c => c.secret);
-  h += `<div class="sumbar"><span>✨ Mutasi ditemukan <b>${MUTATIONS.filter(m => state.seen[m.id]).length}/${MUTATIONS.length}</b></span><span>🔒 Rahasia <b>${sec.filter(c => state.secrets.includes(c.id)).length}/${sec.length}</b></span></div>` + tabsHTML(showFilter, 'setShowFilter');
+  h += `<div class="sumbar"><span>${ic('sparkle', 16)} Mutasi ditemukan <b>${MUTATIONS.filter(m => state.seen[m.id]).length}/${MUTATIONS.length}</b></span><span>${ic('lock', 16)} Rahasia <b>${sec.filter(c => state.secrets.includes(c.id)).length}/${sec.length}</b></span></div>` + tabsHTML(showFilter, 'setShowFilter');
   h += list.length ? '<div class="show-grid">' + list.map(it => {
     const m = getMut(it.mut);
     return `<div class="show-card${m ? ' t' + m.tier : ''}">${thumbHTML(it, 'item', 'lg')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)}</small><span class="chip${it.mut ? ' on' : ''}">${itemKind(it)}</span></div>`;
@@ -176,23 +184,37 @@ function renderShow() {
 
 /* ---------- HUD ---------- */
 function timeName() { const p = state.dayT; return p < 0.2 || p >= 0.8 ? 'Malam' : p < 0.34 ? 'Pagi' : p < 0.64 ? 'Siang' : 'Sore'; }
-const T_ICON = { Pagi: '🌅', Siang: '☀️', Sore: '🌇', Malam: '🌙' }, W_ICON = { Cerah: '', Berangin: '🍃', Hujan: '🌧️', 'Badai Petir': '⛈️' };
-let hudSeed = '';
+const T_ICO = { Pagi: 'sunrise', Siang: 'sun', Sore: 'sunset', Malam: 'moon' }, W_ICO = { Cerah: '', Berangin: 'wind', Hujan: 'rain', 'Badai Petir': 'storm' };
+let hudSeed = '', envKey = '', bgmKey = '';
+function setTxt(id, v) { const e = $(id); if (e && e.textContent !== v) e.textContent = v; }
 function updateHud() {
   const tn = timeName();
   $('lvlText').textContent = `Lv. ${state.level}`;
   $('xpBar').style.width = Math.min(100, state.exp / (state.level * 100) * 100).toFixed(0) + '%';
-  $('envBadge').textContent = `${T_ICON[tn]} ${tn}${W_ICON[state.weather] ? ' • ' + W_ICON[state.weather] : ''} ${state.weather}`;
-  $('coinBadge').textContent = '🪙 ' + Math.floor(state.coins).toLocaleString('id-ID');
-  $('diaBadge').textContent = `💎 ${state.diamonds}`;
-  $('essBadge').textContent = `⚗️ ${state.essence}`;
+  const ek = tn + '|' + state.weather;
+  if (ek !== envKey) { envKey = ek; $('envIco').innerHTML = ic(T_ICO[tn], 18) + (W_ICO[state.weather] ? ic(W_ICO[state.weather], 18) : ''); delete $('envIco').dataset.done; setTxt('envTxt', `${tn} ${state.weather}`); }
+  setTxt('coinTxt', Math.floor(state.coins).toLocaleString('id-ID'));
+  setTxt('diaTxt', String(state.diamonds));
+  setTxt('essTxt', String(state.essence));
   const c = getCrop(state.selectedCrop);
   $('seedName').textContent = c.name;
   if (hudSeed !== c.id) { hudSeed = c.id; const u = iconURL(c.id, null, 0, 'plant'); $('seedIco').src = u || ''; $('seedIco').style.visibility = u ? 'visible' : 'hidden'; }
   $('dogLbl').textContent = state.dog.patrol > 0 ? `Bobi ${Math.ceil(state.dog.patrol)}d` : 'Bobi';
   $('bagCnt').textContent = state.bag.length;
-  $('bgmBtn').textContent = state.bgmOn ? '🔊' : '🔇';
+  const bk = state.bgmOn ? 'spkOn' : 'spkOff';
+  if (bk !== bgmKey) { bgmKey = bk; $('bgmIco').dataset.i = bk; hydrateIcons($('bgmBtn')); }
+  if ($('dogModal').classList.contains('open')) renderDogModal();
 }
+
+/* ---------- menu Bobi (pakan bergambar bungkus) ---------- */
+function renderDogModal() {
+  const d = state.dog, asleep = d.patrol <= 0 && d.awake < 0.2;
+  const st = d.patrol > 0 ? `Berjaga, sisa <b>${Math.ceil(d.patrol)} dtk</b>. Bobi tidak bisa disentuh saat berjaga.` : asleep ? 'Tidur di rumahnya. Sekarang Bobi bisa disentuh langsung untuk diberi makan.' : 'Bobi sedang kembali ke rumahnya.';
+  const el = $('dogStatus'), html = `<span class="dstat${d.patrol > 0 ? ' on' : ''}">${ic('dog', 20)}<span>${st}</span></span>`;
+  if (el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html; }
+  document.querySelectorAll('[data-pack]').forEach(e => { if (!e.dataset.ok) { e.dataset.ok = 1; e.innerHTML = foodPack(e.dataset.pack); } });
+}
+function openDog() { renderDogModal(); openModal('dogModal'); }
 
 /* ---------- panen ---------- */
 function harvestPlot(p, idx) {
@@ -218,9 +240,9 @@ function harvestPlot(p, idx) {
   const sec = rollSecret(L);
   if (sec) {
     state.secrets.push(sec); state.seen['s_' + sec] = 1; const sc = getCrop(sec);
-    showBanner(`Benih Rahasia: ${sc.name}!`, '🔒 RAHASIA DITEMUKAN', sc.color); sfxCoin(); setTimeout(sfxCoin, 160); setTimeout(sfxHarvest, 320);
+    showBanner(`Benih Rahasia: ${sc.name}!`, 'RAHASIA DITEMUKAN', sc.color, 'lock'); sfxCoin(); setTimeout(sfxCoin, 160); setTimeout(sfxHarvest, 320);
   } else if (m && m.tier >= 5) {
-    showBanner(`${m.name} ${crop.name}`, `✨ MUTASI TIER ${m.tier}`, m.color);
+    showBanner(`${m.name} ${crop.name}`, `MUTASI TIER ${m.tier}`, m.color, 'sparkle');
   } else if (m || sz) {
     showToast(`${itemName(it)} • ${fmtKg(it.kg)} • +${reward} koin`);
   }
@@ -231,7 +253,7 @@ const plotsOfLoc = () => state.plotsByLoc[state.locId];
 /* ---------- tombol ---------- */
 $('btnSeed').onclick = () => { renderSeedGrid(); openModal('seedModal'); };
 $('btnStage').onclick = () => { stagePick = null; renderStage(); openModal('stageModal'); };
-$('btnDog').onclick = () => openModal('dogModal');
+$('btnDog').onclick = () => openDog();
 $('btnBag').onclick = () => { renderBag(); openModal('bagModal'); };
 $('btnLab').onclick = () => { renderShow(); openModal('labModal'); };
 $('btnWaterAll').onclick = () => {

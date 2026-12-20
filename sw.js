@@ -1,8 +1,8 @@
-const CACHE_NAME = 'lutio-farmstead-v4';
+const CACHE_NAME = 'lutio-farmstead-v5';
 const ASSETS = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/boot.js', './js/config.js', './js/audio.js', './js/ui.js', './js/engine.js', './js/crops.js',
-  './js/world.js', './js/plots.js', './js/effects.js', './js/creatures.js', './js/game.js',
+  './js/boot.js', './js/config.js', './js/audio.js', './js/icons.js', './js/ui.js', './js/engine.js', './js/crops.js',
+  './js/world.js', './js/plots.js', './js/effects.js', './js/creatures.js', './js/mutcloud.js', './js/screen.js', './js/game.js',
   './vendor/three.min.js', './assets/favicon.svg', './assets/icon-192.png', './assets/icon-512.png'
 ];
 

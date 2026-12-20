@@ -36,12 +36,12 @@ const pillars = [];
 const goldM = M('#e8b33a', { metalness: 0.7, roughness: 0.3, emissive: '#6a4a08', emissiveIntensity: 0.3 }), pStone = M('#b9b4a8', { roughness: 0.9 });
 [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([cx, cz], i) => {
   const g = new T.Group(); g.position.set(cx, 0.12, cz); stageG.add(g);
-  g.add(cyl(0.62, 0.62, 0.16, pStone, 0, 0.08, 0, 14), cyl(0.46, 0.5, 0.7, pStone, 0, 0.5, 0, 14));
-  const ring = new T.Mesh(new T.TorusGeometry(0.47, 0.05, 8, 24), goldM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.87; ring.castShadow = true; g.add(ring);
-  g.add(cyl(0.5, 0.5, 0.06, pStone, 0, 0.9, 0, 14));
-  const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ffd35a', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); glow.scale.set(2.2, 2.2, 1); glow.position.y = 1.4; g.add(glow);
-  const lab = makeSprite(TEX.lock, 0.7); lab.position.y = 2.35; lab.visible = false; g.add(lab);
-  const hit = new T.Mesh(BOX, new T.MeshBasicMaterial({ visible: false })); hit.scale.set(1.0, 1.25, 1.0); hit.position.y = 0.72; hit.userData.stage = i; g.add(hit);
+  g.add(cyl(0.62, 0.62, 0.16, pStone, 0, 0.08, 0, 14), cyl(0.46, 0.5, 0.4, pStone, 0, 0.36, 0, 14));
+  const ring = new T.Mesh(new T.TorusGeometry(0.47, 0.05, 8, 24), goldM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.52; ring.castShadow = true; g.add(ring);
+  g.add(cyl(0.5, 0.5, 0.06, pStone, 0, 0.57, 0, 14));
+  const glow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: '#ffd35a', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })); glow.scale.set(2.2, 2.2, 1); glow.position.y = 1.05; g.add(glow);
+  const lab = makeSprite(TEX.lock, 0.7); lab.position.y = 1.8; lab.visible = false; g.add(lab);
+  const hit = new T.Mesh(BOX, new T.MeshBasicMaterial({ visible: false })); hit.scale.set(0.95, 0.8, 0.95); hit.position.y = 0.45; hit.userData.stage = i; g.add(hit);
   pillars.push({ g, glow, lab, hit, key: null, item: null, buff: -1, tex: null });
 });
 const stageHits = pillars.map(p => p.hit);
@@ -55,7 +55,7 @@ function updateStage(t) {
         const sc = 0.85 * (1 + it.sz * 0.2); b.fruit.scale.setScalar(sc); b.fruit.position.y = 0;
         if (b.aura) b.aura.obj.scale.setScalar(sc);
         if (b.glow) b.glow.visible = false;
-        b.g.position.y = 1.2; p.g.add(b.g); p.item = b;
+        b.g.position.y = 0.88; p.g.add(b.g); p.item = b;
         const gm = getMut(it.mut); p.gcol = gm ? gm.color : (SIZES[it.sz].color || '#ffd35a'); p.glow.material.color.set(p.gcol); p.prism = !!(gm && gm.anim);
       }
     }
@@ -65,11 +65,11 @@ function updateStage(t) {
       if (buff > 0) { if (p.tex) p.tex.dispose(); p.tex = iconTex('cost', '+' + buff + '%'); p.lab.material.map = p.tex; p.lab.material.needsUpdate = true; }
     }
     if (p.item) {
-      p.item.g.rotation.y = t * 0.8 + i; p.item.g.position.y = 1.2 + Math.sin(t * 2 + i) * 0.05;
+      p.item.g.rotation.y = t * 0.8 + i; p.item.g.position.y = 0.88 + Math.sin(t * 2 + i) * 0.05;
       tickPlantFx(p.item, t, 1);
       if (p.prism) p.glow.material.color.setHSL((t * 0.16) % 1, 1, 0.6);
     }
     p.glow.material.opacity = it ? 0.35 + Math.sin(t * 2.5 + i) * 0.12 : 0;
-    p.lab.position.y = 2.35 + Math.sin(t * 2 + i) * 0.05;
+    p.lab.position.y = 1.8 + Math.sin(t * 2 + i) * 0.05;
   });
 }

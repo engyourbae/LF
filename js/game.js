@@ -3,13 +3,27 @@ const ray = new T.Raycaster(), ndc = new T.Vector2();
 let drag = null;
 const pendingStrikes = [];
 function aim(e) {
-  const rect = canvas.getBoundingClientRect();
-  ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  const vs = viewSize(); let x, y;
+  if (vs.fl) { x = e.clientY; y = window.innerWidth - e.clientX; } // layar diputar lewat CSS: petakan sentuhan ke koordinat landscape
+  else { const r = canvas.getBoundingClientRect(); x = (e.clientX - r.left) * vs.W / r.width; y = (e.clientY - r.top) * vs.H / r.height; }
+  ndc.set((x / vs.W) * 2 - 1, -(y / vs.H) * 2 + 1);
   ray.setFromCamera(ndc, camera);
 }
+/* Pilih petak dari posisi sentuhan di LAYAR (bukan dari kotak 3D tinggi yang saling menutupi):
+   petak terdekat dari titik sentuh menang, dengan area toleransi lebar. Petak di belakang pilar/tanaman tinggi
+   jadi mudah disentuh di HP. d = jarak ternormalisasi (0 = tepat di tengah petak, 1 = batas toleransi). */
+const _pv = new T.Vector3();
 function plotAt() {
-  const hits = ray.intersectObjects(hitMeshes.slice(0, getLoc().plots), false);
-  return hits.length ? { i: hits[0].object.userData.slot, d: hits[0].distance } : null;
+  const n = getLoc().plots, plots = plotsOfLoc(), hw = (camera.right - camera.left) / 2, hh = (camera.top - camera.bottom) / 2;
+  let best = -1, bd = 1e9;
+  for (let i = 0; i < n; i++) {
+    const q = plotPos(i, n), p = plots[i];
+    _pv.set(q.x, p && p.cropId ? 0.75 : 0.3, q.z).project(camera);
+    const dx = (ndc.x - _pv.x) * hw, dy = (ndc.y - _pv.y) * hh;
+    const d = (dx / 1.3) * (dx / 1.3) + (dy / (dy > 0 ? 1.2 : 0.85)) * (dy / (dy > 0 ? 1.2 : 0.85));
+    if (d < bd) { bd = d; best = i; }
+  }
+  return best >= 0 && bd <= 1 ? { i: best, d: bd } : null;
 }
 function plantAt(i, p, sp) {
   const crop = getCrop(state.selectedCrop), L = pillarLuck();
@@ -17,7 +31,10 @@ function plantAt(i, p, sp) {
   p.cropId = crop.id; p.growth = 0; p.watered = false;
   p.sizeTier = rollSize(L); p.mutation = rollMutation(state.locId, state.weather, L);
   sfxPlant(); burst(new T.Vector3(sp.x, 0.3, sp.z), '#7a5232', 8, 1.6, 0.8, 7);
-  if (p.mutation || p.sizeTier) pendingStrikes.push({ t: 0.3, loc: state.locId, i, mut: p.mutation, sz: p.sizeTier });
+  if (p.mutation || p.sizeTier) {
+    if (env.rain < 0.25 && env.storm < 0.3) queueMutCloud({ loc: state.locId, i, mut: p.mutation, sz: p.sizeTier }); // cerah: awan datang menyambar
+    else pendingStrikes.push({ t: 0.3, loc: state.locId, i, mut: p.mutation, sz: p.sizeTier }); // hujan/badai: langit sudah berawan
+  }
   save();
 }
 function actOnPlot(i, isTap) {
@@ -41,10 +58,12 @@ canvas.addEventListener('pointerdown', (e) => {
   ensureAudio(); aim(e);
   const pestHits = ray.intersectObjects(state.pests.map(p => p.hit), false);
   if (pestHits.length) { catchPest(pestHits[0].object.userData.ref, false); return; }
-  if (ray.intersectObject(dogM.g, true).length) { sfxBark(); state.dog.jump = 0.45; openModal('dogModal'); return; }
-  if (ray.intersectObject(house, true).length) { openModal('dogModal'); return; }
+  // saat Bobi berjaga (patroli / belum tidur) ia tidak bisa disentuh: sentuhan menembus ke petak. Beri makan lewat menu.
+  const dogAsleep = state.dog.patrol <= 0 && state.dog.awake < 0.2;
+  if (dogAsleep && ray.intersectObject(dogM.g, true).length) { sfxBark(); state.dog.jump = 0.45; openDog(); return; }
+  if (ray.intersectObject(house, true).length) { openDog(); return; }
   const hit = plotAt(), sh = ray.intersectObjects(stageHits, false);
-  if (sh.length && (!hit || sh[0].distance < hit.d)) { stagePick = null; renderStage(); openModal('stageModal'); return; }
+  if (sh.length && (!hit || hit.d > 0.5)) { stagePick = null; renderStage(); openModal('stageModal'); return; }
   if (!hit) return;
   drag = { id: e.pointerId, seen: new Set([hit.i]) };
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -249,9 +268,19 @@ function updatePlots(dt, t) {
     }
   });
 }
+/* tinggi pijakan: Bobi menapak di atas petak (tanah) dan lantai altar saat masuk ke kebun */
+let navSig = '';
+function groundY(x, z) {
+  if (Math.abs(x) < 2.03 && Math.abs(z) < 2.03) return 0.12;
+  const n = getLoc().plots, pl = plotsOfLoc();
+  for (let i = 0; i < n; i++) { const q = plotPos(i, n); if (Math.abs(x - q.x) < 0.88 && Math.abs(z - q.z) < 0.88) return pl[i].unlocked ? 0.22 : 0.16; }
+  return 0;
+}
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= 6.283; while (d < -Math.PI) d += 6.283; return d; };
 function updateDog(dt, t) {
   const d = state.dog, g = dogM.g;
+  const nsig = state.locId + plotsOfLoc().map(p => p.unlocked ? (p.cropId ? 2 : 1) : 0).join('');
+  if (nsig !== navSig) { navSig = nsig; navDirty = true; } // petak ditanam/dibuka: peta jalan Bobi diperbarui
   if (navDirty || !NAV.g) { buildNav(); navDirty = false; d.path = null; }
   const toRest = Math.hypot(dogRest.x - d.x, dogRest.z - d.z);
   if (d.patrol > 0) d.patrol = Math.max(0, d.patrol - dt);
@@ -298,10 +327,12 @@ function updateDog(dt, t) {
     if (d.st > 1.2) { if (Math.hypot(d.x - d.sx, d.z - d.sz) < 0.25) { d.path = null; d.rp = 0; d.heading += rand(-0.6, 0.6); } d.sx = d.x; d.sz = d.z; d.st = 0; }
   } else if (!goal && !attack) d.path = null;
   // keamanan terakhir: tidak pernah boleh berada di dalam rintangan
-  const pp = { x: d.x, z: d.z }; navPush(pp); d.x = pp.x; d.z = pp.z;
+  const pp = { x: d.x, z: d.z }; navPush(pp);
+  { const ex = pp.x - d.x, ez = pp.z - d.z, ed = Math.hypot(ex, ez); if (ed > 0) { const mv = ed > 1.4 ? ed : Math.min(ed, Math.max(5 * dt, 0.03)); d.x += ex / ed * mv; d.z += ez / ed * mv; } } // didorong halus, tidak melompat
   d.phase += dt * (speed * 3.4); if (d.jump > 0) d.jump -= dt;
   const a = d.awake, walk = Math.min(1, speed / 2.5);
-  g.position.set(d.x, 0, d.z); g.rotation.y = d.heading;
+  const gy = groundY(d.x, d.z); d.gy = d.gy == null ? gy : lerp(d.gy, gy, 1 - Math.exp(-dt * 16));
+  g.position.set(d.x, d.gy, d.z); g.rotation.y = d.heading;
   const bob = Math.abs(Math.sin(d.phase)) * 0.05 * walk, jy = d.jump > 0 ? Math.sin((0.5 - d.jump) / 0.5 * 3.14) * 0.5 : 0;
   dogM.body.position.y = lerp(0.22, 0.56, a) + bob + jy;
   dogM.legs.forEach(l => {
@@ -357,7 +388,7 @@ function updateGrowth(dt) {
 let last = performance.now(), firstFrame = true, frameErr = 0;
 function step(dt) {
   updateGrowth(dt); updateWeather(dt); updateDay(dt); updateTint(dt);
-  updateClouds(dt, time); updateLightning(dt); processStrikes(dt); updateRain(dt); updateFireflies(dt, time);
+  updateClouds(dt, time); updateLightning(dt); processStrikes(dt); updateMutCloud(dt, time); updateRain(dt); updateFireflies(dt, time);
   updateWorld(dt, time); updatePlots(dt, time); updateStage(time); updatePests(dt, time); updateDog(dt, time); updateParts(dt);
   updateAudio(dt);
   if (state.toast) { state.toast.t -= dt; if (state.toast.t <= 0) { state.toast = null; $('toastBox').innerHTML = ''; } }

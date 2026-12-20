@@ -194,3 +194,67 @@ small { color: var(--ink-soft); font-weight: 600; }
 #bootMsg { display: none; position: fixed; inset: 0; z-index: 200; align-items: center; justify-content: center; padding: 20px; background: rgba(235,244,218,.97); text-align: center; }
 #bootMsg > div { max-width: 420px; }
 #bootMsg p { font-size: 14px; line-height: 1.5; color: #5c5042; margin: 8px 0 14px; }
+
+/* ============================================================
+   UPDATE: ikon vektor, notifikasi kaca, menu pakan Bobi,
+   landscape otomatis. (Bagian di atas tidak diubah.)
+   ============================================================ */
+.ico { display: inline-block; vertical-align: middle; flex: 0 0 auto; filter: drop-shadow(0 1px 1.5px rgba(40, 28, 10, .28)); }
+i[data-i], i.bi, i.ti, i.bn-ic { display: inline-flex; align-items: center; justify-content: center; font-style: normal; flex: 0 0 auto; line-height: 0; }
+.pill > i.bi { margin-right: -1px; }
+.pill > i.bi + span { margin-left: 1px; }
+.dbtn .ic { display: flex; align-items: center; justify-content: center; min-height: 26px; line-height: 0; font-size: 0; }
+.dbtn .ic .cnt { font-size: 9px; line-height: 1.2; }
+.btn .ico { filter: none; }
+.btn.round .ico { width: 20px; height: 20px; }
+.x .ico { width: 14px; height: 14px; filter: none; }
+.mh h3 { display: flex; align-items: center; gap: 8px; }
+.sumbar span { display: inline-flex; align-items: center; gap: 5px; }
+.bd span { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.loc-btn .ico { margin: -2px 2px 0 0; }
+.pick small, .pillar-card small { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.pillar-card .ph .ico { opacity: .45; filter: none; }
+.cc .ico, .tag .ico { vertical-align: -2px; }
+#hint { display: flex; align-items: center; gap: 8px; }
+#hint.gone { opacity: 0; }
+
+/* ---------- notifikasi kaca (glass) ---------- */
+#toastBox { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: min(88vw, 520px); }
+.toast { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; text-align: left; padding: 8px 16px 8px 10px; border-radius: 16px; color: #fff; font-weight: 700; font-size: var(--fs); line-height: 1.3;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .12)); border: 1px solid rgba(255, 255, 255, .55);
+  backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: 0 8px 26px rgba(10, 24, 14, .32), inset 0 1px 0 rgba(255, 255, 255, .7), inset 0 -1px 0 rgba(255, 255, 255, .12);
+  text-shadow: 0 1px 3px rgba(10, 20, 10, .65); animation: gIn .28s cubic-bezier(.2, .9, .3, 1.2); transition: opacity .28s, transform .28s; }
+.toast .ti { width: 30px; height: 30px; border-radius: 50%; background: rgba(255, 255, 255, .45); border: 1px solid rgba(255, 255, 255, .7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8); }
+.toast.out { opacity: 0; transform: translateY(-8px) scale(.96); }
+@keyframes gIn { from { opacity: 0; transform: translateY(-10px) scale(.92); } to { opacity: 1; transform: none; } }
+
+.bn-in { display: flex; align-items: center; gap: 12px; text-align: left; padding: 11px 26px 12px 14px; border-radius: 22px; color: #fff;
+  background: linear-gradient(135deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .08)), radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--bc) 55%, transparent), rgba(20, 16, 40, .35));
+  border: 1.5px solid color-mix(in srgb, var(--bc) 75%, #fff); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--bc) 70%, transparent), 0 12px 32px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.bn-ic { width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .3); border: 1px solid rgba(255, 255, 255, .65); box-shadow: 0 0 16px var(--bc); }
+.bn-in small { color: #fff; opacity: .92; text-shadow: 0 0 8px var(--bc), 0 1px 2px rgba(0, 0, 0, .5); }
+.bn-in b { display: block; text-shadow: 0 0 14px var(--bc), 0 2px 4px rgba(0, 0, 0, .55); }
+#bootMsg .glass, #hint.glass { backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4); }
+
+/* ---------- menu pakan Bobi ---------- */
+.dog-status { margin: 0 0 10px; }
+.dstat { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: 14px; font-size: 12.5px; font-weight: 700; color: var(--ink-soft); background: #eef5e2; border: 1.5px solid var(--glass-border); }
+.dstat.on { background: #fff1cf; border-color: rgba(212, 139, 40, .5); color: #6b4300; }
+.food-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.food-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px 12px; border-radius: 20px; background: linear-gradient(180deg, #fffdf6, #f3ead2); border: 1.5px solid var(--glass-border); text-align: center; }
+.food-card.special { background: linear-gradient(180deg, #faf6ff, #ebe2fb); border-color: rgba(122, 69, 214, .35); }
+.food-card b { font-size: 15px; } .food-card small { font-size: 11px; margin-bottom: 4px; }
+.food-img { width: 112px; height: 136px; display: flex; align-items: center; justify-content: center; transition: transform .2s; }
+.food-card:hover .food-img { transform: translateY(-3px) rotate(-2deg); }
+.food-img .pack { width: 100%; height: 100%; filter: drop-shadow(0 6px 8px rgba(40, 28, 10, .25)); }
+@media (max-height: 420px) { .food-img { width: 78px; height: 96px; } .food-grid { gap: 8px; } }
+
+/* ---------- landscape & layar penuh otomatis (tanpa overlay "putar layar") ---------- */
+#rotateOverlay { display: none !important; }
+html.fl, html.fl body { overflow: hidden; }
+html.fl body { position: fixed; top: 0; left: 100%; right: auto; bottom: auto; width: var(--FW); height: var(--FH); transform-origin: 0 0; transform: rotate(90deg); --sat: 0px; --sab: 0px; --sal: 0px; --sar: 0px; --fs: clamp(10.5px, 1.45vh, 13px); }
+html.fl .dock { max-width: calc(var(--FW) - 16px); }
+html.fl #hint { max-width: calc(var(--FW) * .9); }
+html.fl #toastBox { max-width: min(calc(var(--FW) * .88), 520px); }
