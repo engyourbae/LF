@@ -21,6 +21,10 @@
   <meta name="generator" content="Luti'O Farmstead" />
   <meta name="category" content="games" />
   <link rel="canonical" href="https://engyourbae.github.io/LF/" />
+  <!-- gambar pratinjau untuk WhatsApp / Google / penyimak lain yang tidak membaca og:image -->
+  <meta itemprop="name" content="Luti'O Farmstead" />
+  <meta itemprop="image" content="https://engyourbae.github.io/LF/assets/og-image.jpg?v=2" />
+  <link rel="image_src" href="https://engyourbae.github.io/LF/assets/og-image.jpg?v=2" />
   <link rel="alternate" hreflang="id" href="https://engyourbae.github.io/LF/" />
   <link rel="alternate" hreflang="x-default" href="https://engyourbae.github.io/LF/" />
 
@@ -54,9 +58,9 @@
   <meta property="og:title" content="Luti'O Farmstead | Berkebun 3D, Mutasi Langka &amp; Awan Petir" />
   <meta property="og:description" content="Tanam, siram, panen. Awan datang menyambar tanamanmu dengan petir sesuai warna tier mutasinya. Gratis, offline, langsung dari browser." />
   <meta property="og:url" content="https://engyourbae.github.io/LF/" />
-  <meta property="og:image" content="https://engyourbae.github.io/LF/assets/og-image.png" />
-  <meta property="og:image:secure_url" content="https://engyourbae.github.io/LF/assets/og-image.png" />
-  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image" content="https://engyourbae.github.io/LF/assets/og-image.jpg?v=2" />
+  <meta property="og:image:secure_url" content="https://engyourbae.github.io/LF/assets/og-image.jpg?v=2" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="Kebun 3D Luti'O Farmstead dengan sayur mutasi bercahaya, altar pameran, dan anjing penjaga Bobi" />
@@ -67,7 +71,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Luti'O Farmstead | Game Berkebun 3D Offline" />
   <meta name="twitter:description" content="Tanam, panen, mutasi 7 tier, dan saksikan awan petir menyambar tanamanmu. Gratis dan bisa offline." />
-  <meta name="twitter:image" content="https://engyourbae.github.io/LF/assets/og-image.png" />
+  <meta name="twitter:image" content="https://engyourbae.github.io/LF/assets/og-image.jpg?v=2" />
   <meta name="twitter:image:alt" content="Kebun 3D Luti'O Farmstead dengan sayur mutasi bercahaya" />
   <meta name="twitter:url" content="https://engyourbae.github.io/LF/" />
   <meta name="twitter:creator" content="@engyourbae" />
@@ -81,7 +85,7 @@
     "alternateName": "LF",
     "url": "https://engyourbae.github.io/LF/",
     "description": "Game berkebun 3D di browser: tanam sayur dan buah, mutasi langka 7 tier dengan petir berwarna, anjing penjaga Bobi, altar pameran dengan 4 pilar buff, dan cuaca dinamis. Bisa dimainkan offline.",
-    "image": "https://engyourbae.github.io/LF/assets/og-image.png",
+    "image": "https://engyourbae.github.io/LF/assets/og-image.jpg?v=2",
     "genre": ["Simulation", "Farming", "Casual"],
     "applicationCategory": "GameApplication",
     "gamePlatform": "Web Browser",
@@ -98,6 +102,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/extras.css" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -128,6 +133,7 @@
     <button class="dbtn" id="btnBag"><span class="ic"><i data-i="bag" data-s="26"></i><em id="bagCnt" class="cnt">0</em></span><span>Tas</span></button>
     <button class="dbtn" id="btnLab"><span class="ic"><i data-i="museum" data-s="26"></i></span><span>Pameran</span></button>
     <button class="dbtn" id="btnStage"><span class="ic"><i data-i="vase" data-s="26"></i></span><span>Pajangan</span></button>
+    <button class="dbtn" id="btnMission"><span class="ic"><i data-i="star" data-s="26"></i><em id="missionCnt" class="cnt" style="display:none">0</em></span><span>Misi</span></button>
     <span class="sep"></span>
     <button class="dbtn" id="btnWaterAll"><span class="ic"><i data-i="drop" data-s="26"></i></span><span>Siram</span></button>
     <button class="dbtn primary" id="btnHarvestAll"><span class="ic"><i data-i="basket" data-s="26"></i></span><span>Panen</span></button>
@@ -167,6 +173,9 @@
           <button class="btn btn-primary" onclick="feedDog(180, 100)"><i data-i="coin" data-s="16"></i>100 koin</button>
         </div>
       </div>
+      <h4 class="display dup-title"><i data-i="star" data-s="20"></i>Pencapaian Bobi</h4>
+      <p class="note">Latih Bobi sampai level 10 di tiap kemampuan. Biaya naik tiap level (level tinggi butuh esens &amp; berlian).</p>
+      <div id="dogUp"></div>
     </div>
   </div>
 
@@ -175,6 +184,14 @@
       <div class="mh"><h3 class="display"><i data-i="vase" data-s="24"></i>Panggung Pajangan 2×2</h3><button class="x" onclick="closeModal('stageModal')" aria-label="Tutup"><i data-i="close" data-s="14"></i></button></div>
       <p class="note">Pajang hasil panen di 4 pilar tengah ladang: memberi buff koin dan menaikkan peluang mutasi tier tinggi.</p>
       <div id="stageBody"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="missionModal">
+    <div class="modal wide">
+      <div class="mh"><h3 class="display"><i data-i="star" data-s="24"></i>Misi Kebun</h3><button class="x" onclick="closeModal('missionModal')" aria-label="Tutup"><i data-i="close" data-s="14"></i></button></div>
+      <p class="note">Selesaikan misi untuk koin, berlian, esens, dan benih misi yang tidak bisa didapat dari panen.</p>
+      <div id="missionBody"></div>
     </div>
   </div>
 
@@ -201,6 +218,7 @@
   <script src="./js/ui.js"></script>
   <script src="./js/engine.js"></script>
   <script src="./js/crops.js"></script>
+  <script src="./js/crops2.js"></script>
   <script src="./js/world.js"></script>
   <script src="./js/plots.js"></script>
   <script src="./js/effects.js"></script>
@@ -208,5 +226,9 @@
   <script src="./js/mutcloud.js"></script>
   <script src="./js/screen.js"></script>
   <script src="./js/game.js"></script>
+  <script src="./js/ext.js"></script>
+  <script src="./js/grades.js"></script>
+  <script src="./js/missions.js"></script>
+  <script src="./js/bobiup.js"></script>
 </body>
 </html>

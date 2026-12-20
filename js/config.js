@@ -16,7 +16,19 @@ const CROPS = [
   { id: 'jagung', name: 'Jagung', dur: 45, coin: 135, exp: 32, color: '#f1c232', cname: 'Kuning', kg: 0.5 },
   { id: 'labu', name: 'Labu Raja', dur: 60, coin: 210, exp: 45, color: '#e67c22', cname: 'Oranye tua', kg: 4.2 },
   { id: 'semangka', name: 'Semangka Bulan', dur: 75, coin: 330, exp: 60, color: '#3f9a4a', cname: 'Hijau belang', kg: 6.5, secret: true },
-  { id: 'nanas', name: 'Nanas Surya', dur: 90, coin: 480, exp: 80, color: '#e8b52e', cname: 'Kuning keemasan', kg: 1.6, secret: true }
+  { id: 'nanas', name: 'Nanas Surya', dur: 90, coin: 480, exp: 80, color: '#e8b52e', cname: 'Kuning keemasan', kg: 1.6, secret: true },
+  /* ===== UPDATE: benih bertingkat. grade: misi (hadiah misi) | rahasia | legend | mythic | dewa. Semua secret:true agar terkunci sampai ditemukan ===== */
+  { id: 'stroberi', name: 'Stroberi Manis', dur: 40, coin: 150, exp: 30, color: '#e2335a', cname: 'Merah muda cerah', kg: 0.06, secret: true, grade: 'misi' },
+  { id: 'mentari', name: 'Bunga Mentari', dur: 55, coin: 220, exp: 42, color: '#f5c518', cname: 'Kuning cerah', kg: 0.35, secret: true, grade: 'misi' },
+  { id: 'cabai', name: 'Cabai Api', dur: 48, coin: 190, exp: 36, color: '#d92b1f', cname: 'Merah menyala', kg: 0.04, secret: true, grade: 'misi' },
+  { id: 'brokoli', name: 'Brokoli Zamrud', dur: 70, coin: 420, exp: 70, color: '#3f8f3a', cname: 'Hijau zamrud', kg: 0.6, secret: true, grade: 'rahasia' },
+  { id: 'anggur', name: 'Anggur Senja', dur: 80, coin: 520, exp: 85, color: '#6a2c8f', cname: 'Ungu senja', kg: 0.5, secret: true, grade: 'rahasia' },
+  { id: 'durian', name: 'Durian Raja', dur: 110, coin: 900, exp: 130, color: '#b3b73c', cname: 'Hijau kekuningan', kg: 2.2, secret: true, grade: 'legend' },
+  { id: 'melon', name: 'Melon Jingga', dur: 100, coin: 820, exp: 120, color: '#d9a441', cname: 'Jingga bersulur', kg: 1.8, secret: true, grade: 'legend' },
+  { id: 'naga', name: 'Buah Naga Api', dur: 130, coin: 1700, exp: 200, color: '#e0227a', cname: 'Magenta bersisik hijau', kg: 0.7, secret: true, grade: 'mythic' },
+  { id: 'delima', name: 'Delima Surya', dur: 140, coin: 1900, exp: 220, color: '#c1121f', cname: 'Merah delima', kg: 0.4, secret: true, grade: 'mythic' },
+  { id: 'persik', name: 'Persik Dewa', dur: 170, coin: 4200, exp: 450, color: '#ff9ab0', cname: 'Merah muda keemasan', kg: 0.3, secret: true, grade: 'dewa' },
+  { id: 'lotus', name: 'Teratai Langit', dur: 200, coin: 6000, exp: 600, color: '#ff8fc8', cname: 'Putih bersemu merah muda', kg: 0.2, secret: true, grade: 'dewa' }
 ];
 /* tier 1 (paling umum) → 7 (paling langka). w = bobot RNG dasar. Bukan 0: semua tier tetap bisa muncul. */
 const MUTATIONS = [
@@ -26,7 +38,9 @@ const MUTATIONS = [
   { id: 'neon', name: 'Neon', tier: 4, w: 15, mult: 8, color: '#39ffa0', cname: 'Hijau neon menyala', fx: 'pulse' },
   { id: 'berlian', name: 'Berlian Kristal', tier: 5, w: 6.5, mult: 14, color: '#aef0ff', cname: 'Biru kristal bening', fx: 'sparkle' },
   { id: 'blood', name: 'Blood', tier: 6, w: 2.5, mult: 24, color: '#c1081f', cname: 'Merah darah', fx: 'drip' },
-  { id: 'prisma', name: 'Prismatik', tier: 7, w: 1, mult: 50, color: '#ff6bd6', cname: 'Berubah-ubah (pelangi)', fx: 'orbit', anim: true }
+  { id: 'prisma', name: 'Prismatik', tier: 7, w: 1, mult: 50, color: '#ff6bd6', cname: 'Berubah-ubah (pelangi)', fx: 'orbit', anim: true },
+  /* UPDATE: mutasi tertinggi. Rupanya berganti-ganti mengikuti semua mutasi di atas (lihat crops2.js) */
+  { id: 'prismatic', name: 'Prismatic', tier: 8, w: 0.4, mult: 80, color: '#9b8cff', cname: 'Berganti rupa semua mutasi', fx: 'orbit', anim: true }
 ];
 const SIZES = [
   { id: 0, name: 'Normal', kg: 1, coin: 1, vis: 1, color: null },
