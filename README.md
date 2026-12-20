@@ -9,6 +9,7 @@ manifest.json       konfigurasi PWA
 sw.js               service worker (network-first, offline fallback)
 css/style.css       seluruh gaya UI
 css/extras.css      gaya tambahan: misi, pencapaian Bobi, grade benih, mutasi Prismatic
+css/shop.css        gaya tambahan: Shop, stok benih, notifikasi tunggal
 js/boot.js          pengaman awal (pesan error jelas, cek WebGL)
 js/config.js        konstanta, state, simpan/muat
 js/audio.js         suara: hujan, guntur, petir, burung, musik, dll
@@ -28,6 +29,7 @@ js/ext.js           penyimpanan & penghitung tambahan (kunci simpan terpisah)
 js/grades.js        grade benih (Misi/Rahasia/Legend/Mythic/Dewa), undian benih
 js/missions.js      daftar misi + menu Misi
 js/bobiup.js        pencapaian Bobi: 4 kemampuan, maks level 10
+js/shop.js          notifikasi tunggal, singkatan koin (k/jt/M), stok benih, Shop benih
 vendor/three.min.js Three.js r160 (lokal, ada fallback CDN)
 assets/             ikon, favicon, og-image, poster
 ```
