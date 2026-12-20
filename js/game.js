@@ -1,0 +1,324 @@
+/* ============================ INTERAKSI ============================ */
+const ray = new T.Raycaster(), ndc = new T.Vector2();
+canvas.addEventListener('pointerdown', (e) => {
+  ensureAudio();
+  const rect = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  // hama dulu
+  const pestHits = ray.intersectObjects(state.pests.map(p => p.hit), false);
+  if (pestHits.length) { catchPest(pestHits[0].object.userData.ref, false); return; }
+  // Bobi / rumah
+  const dogHit = ray.intersectObject(dogM.g, true);
+  if (dogHit.length) { sfxBark(); state.dog.jump = 0.45; openModal('dogModal'); return; }
+  if (ray.intersectObject(house, true).length) { openModal('dogModal'); return; }
+  const n = getLoc().plots;
+  const hits = ray.intersectObjects(hitMeshes.slice(0, n), false), sh = ray.intersectObjects(stageHits, false);
+  if (sh.length && (!hits.length || sh[0].distance < hits[0].distance)) { renderStage(); openModal('stageModal'); return; }
+  if (!hits.length) return;
+  const i = hits[0].object.userData.slot, plots = plotsOfLoc(), p = plots[i];
+  if (!p.unlocked) {
+    const cost = 80 * (i - 2);
+    if (state.coins < cost) return showToast(`Butuh ${cost} koin untuk membuka petak`);
+    state.coins -= cost; p.unlocked = true; playTone(520, 0.12, 'triangle', 0.08); sfxCoin();
+    showToast('Petak baru terbuka!'); const sp = plotPos(i, n); burst(new T.Vector3(sp.x, 0.4, sp.z), '#d8f0a0', 12);
+    save(); updateHud(); return;
+  }
+  const sp = plotPos(i, n);
+  if (!p.cropId) {
+    p.cropId = state.selectedCrop; p.growth = 0; p.watered = false;
+    p.sizeTier = Math.random() < 0.04 ? 2 : Math.random() < 0.16 ? 1 : 0;
+    const mm = (getLoc().id === 'kaca' ? 1.6 : 1) * (state.weather === 'Badai Petir' ? 1.8 : 1);
+    p.mutation = Math.random() < clamp(0.08 * mm, 0, 0.5) ? MUTATIONS[Math.floor(Math.random() * MUTATIONS.length)].id : null;
+    sfxPlant(); burst(new T.Vector3(sp.x, 0.3, sp.z), '#7a5232', 8, 1.6, 0.8, 7); save(); return;
+  }
+  const crop = getCrop(p.cropId);
+  if (p.growth >= crop.dur) { harvestPlot(p, i); return; }
+  if (!p.watered) {
+    p.watered = true; sfxWater();
+    burst(new T.Vector3(sp.x, 1.4, sp.z), '#6ab7ff', 14, 0.6, 0.7, 9); save();
+  }
+});
+document.getElementById('btnSeed').onclick = () => { renderSeedGrid(); openModal('seedModal'); };
+document.getElementById('btnStage').onclick = () => { renderStage(); openModal('stageModal'); };
+document.getElementById('btnDog').onclick = () => openModal('dogModal');
+document.getElementById('btnLab').onclick = () => {
+  const items = Object.entries(state.bag);
+  document.getElementById('labSummary').innerHTML = items.length
+    ? items.map(([k, v]) => `<div>• <b>${k}</b>: ${v}</div>`).join('')
+    : 'Belum ada hasil panen di gudang. Ayo tanam dan panen dulu!';
+  openModal('labModal');
+};
+document.getElementById('btnWaterAll').onclick = () => {
+  ensureAudio(); let n = 0; const loc = getLoc();
+  plotsOfLoc().forEach((p, i) => {
+    if (p.unlocked && p.cropId && !p.watered) { p.watered = true; n++; const sp = plotPos(i, loc.plots); burst(new T.Vector3(sp.x, 1.4, sp.z), '#6ab7ff', 6, 0.5, 0.6, 9); }
+  });
+  if (n) { sfxWater(); showToast(`Menyiram ${n} tanaman!`); save(); }
+};
+document.getElementById('btnHarvestAll').onclick = () => {
+  ensureAudio(); let n = 0;
+  plotsOfLoc().forEach((p, idx) => { if (p.unlocked && p.cropId && p.growth >= getCrop(p.cropId).dur) { harvestPlot(p, idx); n++; } });
+  if (n) showToast(`Panen massal ${n} petak selesai!`);
+};
+document.getElementById('bgmBtn').onclick = () => { ensureAudio(); state.bgmOn = !state.bgmOn; setMaster(); updateHud(); };
+
+/* ============================ SIMULASI & RENDER ============================ */
+const WEATHERS = ['Cerah', 'Berangin', 'Hujan', 'Badai Petir'];
+const WSET = { 'Cerah': { cover: 0.38, rain: 0, wind: 0.15, dim: 1 }, 'Berangin': { cover: 0.5, rain: 0, wind: 0.8, dim: 0.95 }, 'Hujan': { cover: 0.85, rain: 0.7, wind: 0.4, dim: 0.62 }, 'Badai Petir': { cover: 1.01, rain: 1, wind: 0.9, dim: 0.42 } };
+const env = { cover: 0.38, rain: 0, wind: 0.15, dim: 1, storm: 0 };
+let lightningT = 4, ffT = 0, time = 0, hudT = 0, saveT = 0;
+const tmpC = new T.Color(), skyDay = new T.Color('#bcd9ee'), skyNight = new T.Color('#0f1b33'), skySet = new T.Color('#f0b98a'), skyStorm = new T.Color('#6f7b88');
+const cWhite = new T.Color('#ffffff'), cGrey = new T.Color('#a9b2bb'), cDark = new T.Color('#6e7684');
+
+function updateWeather(dt) {
+  state.weatherTimer -= dt;
+  if (state.weatherTimer <= 0) {
+    const r = Math.random(); const prev = state.weather;
+    state.weather = r < 0.4 ? 'Cerah' : r < 0.58 ? 'Berangin' : r < 0.82 ? 'Hujan' : 'Badai Petir';
+    if (state.weather === prev && state.weather !== 'Cerah') state.weather = 'Cerah';
+    state.weatherTimer = rand(40, 80);
+    if (state.weather === 'Hujan') showToast('Hujan turun, tanaman tersiram alami'); else if (state.weather === 'Badai Petir') showToast('Badai petir datang! Mutasi lebih sering');
+  }
+  const w = WSET[state.weather], k = 1 - Math.exp(-dt * 0.7);
+  env.cover = lerp(env.cover, w.cover, k); env.rain = lerp(env.rain, w.rain, k); env.wind = lerp(env.wind, w.wind, k); env.dim = lerp(env.dim, w.dim, k);
+  env.storm = lerp(env.storm, state.weather === 'Badai Petir' ? 1 : state.weather === 'Hujan' ? 0.5 : 0, k);
+  AU.rain = env.rain; AU.wind = env.wind;
+  if (state.weather === 'Badai Petir' && env.rain > 0.6) {
+    lightningT -= dt; if (lightningT <= 0) { lightningT = rand(2.8, 8); doLightning(); if (Math.random() < 0.3) lightningT = rand(0.5, 1.2); }
+  }
+}
+function updateDay(dt) {
+  state.dayT = (state.dayT + dt / 300) % 1;
+  const p = state.dayT, a = (p - 0.25) * Math.PI * 2, h = Math.sin(a); // h=1 siang
+  const night = smooth(0.12, -0.18, h); AU.night = night;
+  const warm = smooth(0.45, 0.0, Math.abs(h)) * (h > -0.2 ? 1 : 0);
+  sun.position.set(Math.cos(a) * 22, Math.max(Math.abs(h), 0.25) * 24 + 4, 9 + h * 4);
+  if (h < 0) sun.position.set(-Math.cos(a) * 18, 18 + Math.abs(h) * 10, -8);
+  sun.target.position.set(0, 0, 0);
+  const dayCol = new T.Color('#fff2d8').lerp(new T.Color('#ffa65a'), warm), nightCol = new T.Color('#7f9bff');
+  sun.color.copy(dayCol).lerp(nightCol, night);
+  const baseI = lerp(2.5, 0.42, night) * env.dim * (h < 0 ? 1 : 1);
+  sun.intensity = baseI;
+  hemi.intensity = lerp(1.05, 0.5, night) * (0.55 + env.dim * 0.45);
+  hemi.color.set('#dff0ff').lerp(new T.Color('#4b63a8'), night).lerp(new T.Color('#b9c4d0'), env.storm * 0.7);
+  hemi.groundColor.set('#6e8a4a').lerp(new T.Color('#1d2a3a'), night);
+  scene.background.copy(skyDay).lerp(skySet, warm * 0.55).lerp(skyStorm, env.storm * 0.8).lerp(skyNight, night);
+}
+function updateClouds(dt, t) {
+  cloudMat.color.copy(cWhite).lerp(cGrey, smooth(0, 0.55, env.storm)).lerp(cDark, smooth(0.5, 1, env.storm));
+  const night = AU.night; cloudMat.color.multiplyScalar(lerp(1, 0.35, night));
+  LIGHT.f *= 1; // diperbarui di updateLightning
+  clouds.forEach((c, i) => {
+    const on = env.cover > c.userData.cover;
+    const target = on ? (0.46 + env.storm * 0.22 + (i % 3) * 0.05) : 0.001;
+    c.scale.setScalar(lerp(c.scale.x, target, 1 - Math.exp(-dt * 0.8)));
+    c.userData.u += dt * c.userData.sp * (1 + env.wind * 3);
+    if (c.userData.u > 17) { c.userData.u = -17; c.userData.v = rand(-4, 1); }
+    placeCloud(c); c.visible = c.scale.x > 0.01;
+    c.position.y = 4.9 + Math.sin(t * 0.3 + i) * 0.1 - env.storm * 0.3;
+  });
+}
+function updateLightning(dt) {
+  let f = 0;
+  if (LIGHT.timeline.length) {
+    LIGHT.t += dt; const tl = LIGHT.timeline;
+    for (let i = tl.length - 1; i >= 0; i--) if (LIGHT.t >= tl[i][0]) { const next = tl[i + 1]; const k = next ? (LIGHT.t - tl[i][0]) / (next[0] - tl[i][0]) : (LIGHT.t - tl[i][0]) / 0.35; f = lerp(tl[i][1], next ? next[1] : 0, clamp(k, 0, 1)); break; }
+    if (LIGHT.t > (LIGHT.hold || 0.65)) { LIGHT.timeline = []; f = 0; }
+  }
+  LIGHT.f = f;
+  flashEl.style.opacity = (f * 0.26).toFixed(3);
+  flashHemi.intensity = f * 1.0;
+  renderer.toneMappingExposure = 1 + f * 0.3;
+  cloudMat.emissiveIntensity = f * 0.9;
+  if (LIGHT.lastStrike) { flashPoint.position.copy(LIGHT.lastStrike); flashPoint.intensity = f * 110; strikeGlow.material.opacity = f; strikeGlow.scale.setScalar(5 + f * 5); }
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i]; b.t += dt; const fl = (Math.sin(b.t * 70) > -0.3 ? 1 : 0.3) * (1 - b.t / b.life);
+    b.grp.children.forEach(m => { m.material.opacity = Math.min(1, fl * (m.geometry.parameters.radius > 0.1 ? 0.6 : 1)); });
+    if (b.t > b.life) { scene.remove(b.grp); b.grp.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); }); bolts.splice(i, 1); }
+  }
+}
+function updateRain(dt) {
+  const vis = Math.floor(RAIN_N * env.rain); rainGeo.setDrawRange(0, vis * 2);
+  rain.material.opacity = 0.35 + env.rain * 0.3;
+  if (vis <= 0) return;
+  const slant = 0.16 + env.wind * 0.18;
+  for (let i = 0; i < vis; i++) {
+    const s = rainSeed[i]; s.y -= s.sp * dt;
+    if (s.y < 0) { s.y = 11 + rand(0, 2); s.x = rand(-17, 17); s.z = rand(-17, 17); if (Math.random() < 0.02) { const px = s.x - POND.x, pz = s.z - POND.z; if (px * px + pz * pz > 40) { s.x = POND.x + rand(-1.8, 1.8); s.z = POND.z + rand(-1.8, 1.8); spawnRipple(s.x - POND.x, s.z - POND.z); } } }
+    const o = i * 6, len = 0.55 + s.sp * 0.02;
+    rainPos[o] = s.x; rainPos[o + 1] = s.y; rainPos[o + 2] = s.z;
+    rainPos[o + 3] = s.x - slant * len; rainPos[o + 4] = s.y + len; rainPos[o + 5] = s.z;
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+}
+function updateFireflies(dt, t) {
+  const op = AU.night * (1 - env.rain) * 0.9; ffMat.opacity = op; fireflies.visible = op > 0.02;
+  if (!fireflies.visible) return;
+  for (let i = 0; i < FF_N; i++) { const s = ffSeed[i]; ffPos[i * 3] = s.x + Math.sin(t * 0.6 + s.ph) * 0.9; ffPos[i * 3 + 1] = s.y + Math.sin(t * 1.3 + s.ph * 2) * 0.25; ffPos[i * 3 + 2] = s.z + Math.cos(t * 0.5 + s.ph) * 0.9; }
+  ffGeo.attributes.position.needsUpdate = true;
+}
+function updateWorld(dt, t) {
+  // pond
+  koi.forEach(k => {
+    const u = k.userData; u.a += dt * u.sp * 0.7;
+    const rx = u.r, rz = u.r * 0.8, x = Math.cos(u.a) * rx, z = Math.sin(u.a) * rz;
+    k.position.x = x; k.position.z = z; k.position.y = 0.08 + Math.sin(t + u.ph) * 0.01;
+    k.rotation.y = Math.atan2(-Math.cos(u.a) * rz, -Math.sin(u.a) * rx);
+    u.tail.rotation.y = Math.sin(t * 7 + u.ph) * 0.45;
+    if (Math.random() < dt * 0.04) { sfxSplash(); spawnRipple(x, z); }
+  });
+  ripples.forEach(r => { const u = r.userData; if (u.t < 0) { r.material.opacity = 0; return; } u.t += dt; const s = 0.1 + u.t * 0.9; r.scale.set(s, s, 1); r.material.opacity = Math.max(0, 0.6 * (1 - u.t / 1.1)); if (u.t > 1.1) u.t = -1; });
+  waterMat.opacity = 0.8 + Math.sin(t * 1.5) * 0.02; waterMat.color.set('#2b86b8').lerp(new T.Color('#1d4d6a'), AU.night * 0.7);
+  // pohon bergoyang
+  swayers.forEach(s => { const w = 0.012 + env.wind * 0.035; s.o.rotation.z = Math.sin(t * (0.9 + env.wind) + s.ph) * w; s.o.rotation.x = Math.cos(t * 0.8 + s.ph) * w * 0.7; });
+}
+function updatePlots(dt, t) {
+  const loc = getLoc(), plots = plotsOfLoc(), n = loc.plots;
+  let nextLockedShown = false;
+  slots.forEach((s, i) => {
+    s.g.visible = i < n; if (i >= n) return;
+    const pos = plotPos(i, n); s.g.position.set(pos.x, 0, pos.z);
+    const p = plots[i];
+    if (!p.unlocked) {
+      s.soil.visible = false; s.rim.visible = false; s.locked.visible = true;
+      if (!nextLockedShown) { nextLockedShown = true; s.lockIcon.visible = false; s.cost.visible = true; setCostLabel(s, 80 * (i - 2)); } else { s.lockIcon.visible = true; s.cost.visible = false; }
+      s.icon.visible = false;
+      if (s.plant) { s.g.remove(s.plant.g); s.plant = null; s.key = ''; }
+      return;
+    }
+    s.soil.visible = true; s.rim.visible = true; s.locked.visible = false; s.lockIcon.visible = false; s.cost.visible = false;
+    s.soil.material.color.set(p.watered && p.cropId ? '#a98468' : '#ffffff');
+    if (!p.cropId) { if (s.plant) { s.g.remove(s.plant.g); s.plant = null; } s.key = ''; s.icon.visible = false; return; }
+    const key = `${loc.id}|${p.cropId}|${p.mutation}`;
+    if (s.key !== key || !s.plant) {
+      if (s.plant) s.g.remove(s.plant.g);
+      s.plant = buildPlant(p.cropId, p.mutation); s.plant.g.position.y = 0.24; s.plant.g.scale.setScalar(1.3); s.plant.g.rotation.y = i * 1.7; s.g.add(s.plant.g); s.key = key; s.pop = 1;
+    }
+    const crop = getCrop(p.cropId), pct = clamp(p.growth / crop.dur, 0, 1), sv = SIZE_VIS[p.sizeTier || 0], pl = s.plant;
+    const ls = (0.22 + 0.78 * smooth(0, 0.85, pct)) * (1 + (sv - 1) * 0.5);
+    pl.leaves.scale.setScalar(ls);
+    const fk = smooth(0.5, 1, pct), pop = pct >= 1 ? 1 + Math.sin(Math.min(s.pop, 1) * 3.14) * 0.0 : 1;
+    pl.fruit.visible = pct > 0.5; pl.fruit.scale.setScalar(Math.max(0.01, fk) * sv * pop);
+    pl.fruit.position.y = pl.fruitY * sv; pl.leaves.position.y = 0;
+    const sw = (0.02 + env.wind * 0.06 + env.rain * 0.015) * (0.6 + 0.4 * pct);
+    pl.g.rotation.z = Math.sin(t * (1.4 + env.wind * 2) + i * 0.9) * sw; pl.g.rotation.x = Math.cos(t * 1.2 + i) * sw * 0.7;
+    if (pl.glow) { pl.glow.material.opacity = pct >= 1 ? 0.45 + Math.sin(t * 3 + i) * 0.2 : 0; pl.glow.position.y = 0.5 * sv; pl.glow.scale.setScalar(1.6 * sv); }
+    const ripe = p.growth >= crop.dur;
+    s.icon.visible = ripe || !p.watered;
+    if (s.icon.visible) {
+      const tex = ripe ? TEX.check : TEX.drop; if (s.icon.material.map !== tex) { s.icon.material.map = tex; s.icon.material.needsUpdate = true; }
+      s.icon.position.y = (ripe ? 1.45 + 0.4 * sv * (p.cropId === 'jagung' ? 1.6 : 0.6) : 1.25) + Math.sin(t * 3 + i) * 0.07;
+    }
+  });
+}
+function updateDog(dt, t) {
+  const d = state.dog, g = dogM.g;
+  const wantAwake = d.patrol > 0 ? 1 : 0; d.awake = lerp(d.awake, wantAwake, 1 - Math.exp(-dt * 3.5));
+  let speed = 0;
+  if (d.patrol > 0) {
+    d.patrol = Math.max(0, d.patrol - dt);
+    let tx = null, tz = null, tgt = null;
+    if (state.pests.length) {
+      let best = 1e9; state.pests.forEach(p => { const dd = Math.hypot(p.g.position.x - d.x, p.g.position.z - d.z); if (dd < best) { best = dd; tgt = p; } });
+      tx = tgt.g.position.x; tz = tgt.g.position.z;
+    } else { // patroli keliling kebun
+      d.patrolA = (d.patrolA || 0) + dt * 0.25; tx = Math.cos(d.patrolA) * (FX + 1.4); tz = Math.sin(d.patrolA) * (FZ + 1.6);
+      if (tz < -FZ + 0.4) tz = -FZ + 0.4; if (tx < -FX + 0.4) tx = -FX + 0.4;
+    }
+    let dx = tx - d.x, dz = tz - d.z; const dist = Math.hypot(dx, dz);
+    if (tgt && dist < 1.3 && d.awake > 0.7) { if (d.jump <= 0) { d.jump = 0.5; } if (d.jump < 0.28 && state.pests.includes(tgt)) { catchPest(tgt, true); sfxBark(); } }
+    else if (dist > 0.05) {
+      dx /= dist; dz /= dist;
+      // hindari rintangan (rumah, kolam, pohon)
+      const obs = [[HOUSE.x, HOUSE.z, 1.5], [POND.x, POND.z, POND.r + 0.8]].concat(TREES.map(t => [t[0], t[1], 0.9 * t[2] + 0.2]));
+      obs.forEach(([ox, oz, r]) => { const ex = d.x - ox, ez = d.z - oz, ed = Math.hypot(ex, ez); if (ed < r + 1.0) { const k = (r + 1.0 - ed) / (r + 1.0) * 2.4; dx += ex / ed * k; dz += ez / ed * k; } });
+      const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+      const want = Math.atan2(-dz, dx); let dh = want - d.heading; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+      d.heading += dh * (1 - Math.exp(-dt * 8)); speed = 3.2 * d.awake;
+      d.x += Math.cos(d.heading) * speed * dt; d.z -= Math.sin(d.heading) * speed * dt;
+    }
+  } else if (d.awake > 0.05) { // kembali ke rumah
+    const dx = dogRest.x - d.x, dz = dogRest.z - d.z, dist = Math.hypot(dx, dz);
+    if (dist > 0.2) {
+      const want = Math.atan2(-dz, dx); let dh = want - d.heading; while (dh > Math.PI) dh -= 6.283; while (dh < -Math.PI) dh += 6.283;
+      d.heading += dh * (1 - Math.exp(-dt * 6)); speed = 2.6; d.x += dx / dist * speed * dt; d.z += dz / dist * speed * dt;
+    }
+  }
+  d.x = clamp(d.x, -FX + 0.3, 14); d.z = clamp(d.z, -FZ + 0.3, 12);
+  d.phase += dt * (speed * 3.4); if (d.jump > 0) d.jump -= dt;
+  const a = d.awake, walk = Math.min(1, speed / 2.5);
+  g.position.set(d.x, 0, d.z); g.rotation.y = d.heading;
+  const bob = Math.abs(Math.sin(d.phase)) * 0.05 * walk, jy = d.jump > 0 ? Math.sin((0.5 - d.jump) / 0.5 * 3.14) * 0.5 : 0;
+  dogM.body.position.y = lerp(0.22, 0.56, a) + bob + jy;
+  dogM.legs.forEach(l => {
+    const sw = Math.sin(d.phase + l.ph * Math.PI) * 0.7 * walk * a;
+    const lie = l.front ? 1.25 : -0.5; l.piv.rotation.z = lerp(lie, sw, a); l.piv.scale.y = lerp(0.55, 1, a);
+  });
+  dogM.head.rotation.z = lerp(-0.45, Math.sin(d.phase * 0.5) * 0.05, a); dogM.head.position.y = lerp(0.1, 0.2, a);
+  dogM.head.rotation.y = a < 0.5 ? 0.55 : 0;
+  dogM.ears.forEach((e, i) => e.rotation.z = Math.sin(d.phase + i) * 0.2 * walk);
+  dogM.tail.rotation.y = Math.sin(t * (a > 0.5 ? 14 : 1.5)) * (a > 0.5 ? 0.6 : 0.12);
+  dogM.tail.rotation.z = lerp(0.5, 1.0, a);
+  const asleep = d.awake < 0.2;
+  zz.visible = asleep; if (asleep) { const k = (t * 0.5) % 1; zz.position.set(d.x, 1.0 + k * 0.9, d.z); zz.material.opacity = 1 - k; zz.scale.setScalar(0.5 + k * 0.5); }
+}
+function updatePests(dt, t) {
+  if (state.pests.length < 3 && Math.random() < dt * 0.2) spawnPest();
+  state.pests.forEach(p => {
+    const g = p.g, pos = g.position; p.ph += dt;
+    let dx = p.tx - pos.x, dz = p.tz - pos.z; const dist = Math.hypot(dx, dz);
+    if (p.kind === 'belalang') {
+      p.state = dist > 1.3 ? 'come' : 'hover';
+      if (p.jump <= 0) { p.jump = 0.55; p.jv = 4.2; p.hx = dist > 1.3 ? dx / dist : Math.cos(p.ph * 3) ; p.hz = dist > 1.3 ? dz / dist : Math.sin(p.ph * 3); p.hs = dist > 1.3 ? 4.2 : 1.2; p.rest = rand(0.1, 0.5); }
+      if (p.jump > 0) { p.jump -= dt; if (p.jump > 0) { p.jv -= 15 * dt; pos.y = Math.max(0.06, pos.y + p.jv * dt); pos.x += p.hx * p.hs * dt; pos.z += p.hz * p.hs * dt; g.rotation.y = Math.atan2(p.hx, p.hz); g.rotation.x = -p.jv * 0.05; } else { pos.y = 0.06; p.jump = -p.rest; g.rotation.x = 0; } }
+      else { p.jump += dt; if (p.jump >= 0) p.jump = 0; }
+      p.legs.forEach((l, i) => l.rotation.x = -0.9 - Math.max(0, p.jv) * 0.06);
+    } else {
+      const sp = p.kind === 'kupu' ? 2.4 : 3.0, hy = p.kind === 'kupu' ? 1.5 : 1.15;
+      let mx, mz;
+      if (dist > 0.8) { mx = dx / dist; mz = dz / dist; } else { const a = p.ph * 1.6; mx = Math.cos(a) * 0.8 - dx; mz = Math.sin(a) * 0.8 - dz; const l = Math.hypot(mx, mz) || 1; mx /= l; mz /= l; }
+      const wob = p.kind === 'kupu' ? Math.sin(p.ph * 2.2) * 0.9 : Math.sin(p.ph * 6) * 0.3;
+      pos.x += (mx * sp - mz * wob) * dt; pos.z += (mz * sp + mx * wob) * dt;
+      pos.y = lerp(pos.y, hy + Math.sin(p.ph * (p.kind === 'kupu' ? 3.5 : 7)) * (p.kind === 'kupu' ? 0.3 : 0.08), 1 - Math.exp(-dt * 3));
+      g.rotation.y = Math.atan2(mx * sp - mz * wob, mz * sp + mx * wob);
+      const fr = p.kind === 'kupu' ? 14 : 45;
+      p.wings.forEach(w => { w.p.rotation.z = w.s * (p.kind === 'kupu' ? Math.sin(t * fr) * 0.9 + 0.25 : 0.2 + Math.sin(t * fr) * 0.8); });
+      if (p.legs) p.legs.forEach((l, i) => l.rotation.x = Math.sin(t * 12 + i) * 0.3);
+    }
+  });
+}
+function updateGrowth(dt) {
+  LOCATIONS.forEach(loc => {
+    const plots = state.plotsByLoc[loc.id], rainy = loc.id !== 'kaca' && env.rain > 0.45;
+    plots.forEach(p => {
+      if (p.unlocked && p.cropId) {
+        if (rainy && !p.watered && p.growth > 0.3) p.watered = true;
+        if (rainy && !p.watered) p.watered = true;
+        p.growth += dt * loc.speedMult * (p.watered ? 1.65 : 1.0);
+      }
+    });
+  });
+}
+
+let last = performance.now(), firstFrame = true, frameErr = 0;
+function step(dt) {
+  updateGrowth(dt); updateWeather(dt); updateDay(dt);
+  updateClouds(dt, time); updateLightning(dt); updateRain(dt); updateFireflies(dt, time);
+  updateWorld(dt, time); updatePlots(dt, time); updateStage(time); updatePests(dt, time); updateDog(dt, time); updateParts(dt);
+  updateAudio(dt);
+  if (state.toast) { state.toast.t -= dt; if (state.toast.t <= 0) { state.toast = null; document.getElementById('toastBox').innerHTML = ''; } }
+  hudT -= dt; if (hudT <= 0) { hudT = 0.2; updateHud(); }
+  saveT -= dt; if (saveT <= 0) { saveT = 10; save(); }
+}
+function loop(now) {
+  requestAnimationFrame(loop); // jadwalkan dulu: error satu frame tidak mematikan game
+  if (window.__ctxLost) return;
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; time += dt;
+  try { step(dt); } catch (err) { if (!frameErr++) console.error(err); }
+  try { renderer.render(scene, camera); } catch (err) { if (!frameErr++) console.error(err); }
+  if (firstFrame) { firstFrame = false; const ld = document.getElementById('loading'); if (ld) ld.remove(); }
+}
+applyLocation(); renderLocRail(); updateHud();
+requestAnimationFrame(loop);
+window.__lutio = { bolts, LIGHT, state, scene, camera, renderer, doLightning, spawnPest, env, WSET };

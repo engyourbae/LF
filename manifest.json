@@ -1,0 +1,19 @@
+{
+  "name": "Luti'O Farmstead",
+  "short_name": "Luti'O Farm",
+  "description": "Game berkebun 3D dengan mutasi langka, patroli Bobi, 4 pilar buff, dan badai petir. Bisa dimainkan offline.",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#d6e6bd",
+  "theme_color": "#4f834e",
+  "lang": "id",
+  "categories": ["games"],
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./assets/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

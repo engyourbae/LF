@@ -1,38 +1,36 @@
-const CACHE_NAME = 'lutio-farmstead-v2';
+const CACHE_NAME = 'lutio-farmstead-v3';
 const ASSETS = [
-  './',
-  './index.html',
-  './manifest.json',
-  './vendor/three.min.js'
+  './', './index.html', './manifest.json', './css/style.css',
+  './js/boot.js', './js/config.js', './js/audio.js', './js/ui.js', './js/engine.js', './js/crops.js',
+  './js/world.js', './js/plots.js', './js/effects.js', './js/creatures.js', './js/game.js',
+  './vendor/three.min.js', './assets/favicon.svg', './assets/icon-192.png', './assets/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) => Promise.all(ASSETS.map((a) => cache.add(a).catch(() => {}))))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
   );
   self.clients.claim();
 });
 
+// Network-first: selalu ambil versi terbaru, cache hanya untuk offline
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const req = event.request;
+  if (req.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      return cached || fetch(event.request).then((res) => {
-        if (res && res.ok && new URL(event.request.url).origin === location.origin) {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
-        }
-        return res;
-      }).catch(() => caches.match('./index.html'));
-    })
+    fetch(req).then((res) => {
+      if (res && res.ok && new URL(req.url).origin === location.origin) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+      }
+      return res;
+    }).catch(() => caches.match(req).then((r) => r || caches.match('./index.html')))
   );
 });
