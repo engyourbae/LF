@@ -84,3 +84,88 @@ function catchPest(pest, byDog) {
   showToast(byDog ? `Bobi menangkap hama! +${gain} koin` : `Hama tertangkap! +${gain} koin`); updateHud();
 }
 
+
+/* ============ navigasi Bobi: peta kotak + A* + jalur lurus tercepat (tanpa menabrak) ============ */
+const NAV = { x0: -9, z0: -9, x1: 15, z1: 13, c: 0.4, R: 0.45, W: 0, H: 0, g: null, circles: [], rects: [] };
+function buildNav() {
+  const N = NAV; N.W = Math.ceil((N.x1 - N.x0) / N.c); N.H = Math.ceil((N.z1 - N.z0) / N.c);
+  const C = [[HOUSE.x, HOUSE.z, 1.45], [POND.x, POND.z, POND.r + 0.5], [-FX + 1.2, -FZ - 0.9, 0.75], [-FX, -FZ, 0.3], [FX, -FZ, 0.3], [-FX, FZ, 0.3]];
+  TREES.forEach(t => C.push([t[0], t[1], 0.3 * t[2] + 0.1]));
+  LAMPS.forEach(l => C.push([l.x, l.z, 0.28]));
+  const Rr = [[-3.98, -3.98, 3.98, 3.98], [-FX - 0.1, -FZ - 0.1, FX + 0.1, -FZ + 0.1], [-FX - 0.1, -FZ - 0.1, -FX + 0.1, FZ + 0.1]];
+  if (state.locId === 'kilat') C.push([FX + 1.4, FZ - 0.8, 0.2]);
+  if (state.locId === 'kaca') Rr.push([-FX - 0.3, -FZ - 0.3, FX + 0.1, -FZ - 0.1], [-FX - 0.3, -FZ - 0.3, -FX - 0.1, FZ + 0.1]);
+  N.circles = C; N.rects = Rr; N.g = new Uint8Array(N.W * N.H);
+  for (let j = 0; j < N.H; j++) for (let i = 0; i < N.W; i++) N.g[j * N.W + i] = navHit(N.x0 + (i + 0.5) * N.c, N.z0 + (j + 0.5) * N.c, N.R) ? 1 : 0;
+}
+function navHit(x, z, R) {
+  const N = NAV;
+  for (let k = 0; k < N.circles.length; k++) { const c = N.circles[k], dx = x - c[0], dz = z - c[1], rr = c[2] + R; if (dx * dx + dz * dz < rr * rr) return true; }
+  for (let k = 0; k < N.rects.length; k++) { const r = N.rects[k]; if (x > r[0] - R && x < r[2] + R && z > r[1] - R && z < r[3] + R) return true; }
+  return false;
+}
+function navCell(x, z) { return [clamp(Math.floor((x - NAV.x0) / NAV.c), 0, NAV.W - 1), clamp(Math.floor((z - NAV.z0) / NAV.c), 0, NAV.H - 1)]; }
+function navFreeNear(i, j) {
+  const N = NAV; if (!N.g[j * N.W + i]) return [i, j];
+  for (let r = 1; r < 60; r++) {
+    let best = null, bd = 1e9;
+    for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+      if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+      const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= N.W || b >= N.H || N.g[b * N.W + a]) continue;
+      const d = di * di + dj * dj; if (d < bd) { bd = d; best = [a, b]; }
+    }
+    if (best) return best;
+  }
+  return null;
+}
+function navLOS(x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.ceil(d / (NAV.c * 0.5)));
+  for (let k = 1; k < n; k++) { const t = k / n; if (navHit(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, NAV.R * 0.92)) return false; }
+  return true;
+}
+function navPath(sx, sz, gx, gz) {
+  if (!NAV.g) buildNav();
+  const N = NAV, W = N.W, H = N.H;
+  const s = navFreeNear(...navCell(sx, sz)), g = navFreeNear(...navCell(gx, gz)); if (!s || !g) return null;
+  const si = s[1] * W + s[0], gi = g[1] * W + g[0], wx = (i) => N.x0 + ((i % W) + 0.5) * N.c, wz = (i) => N.z0 + (Math.floor(i / W) + 0.5) * N.c;
+  if (si === gi) return [{ x: wx(gi), z: wz(gi) }];
+  const gs = new Float32Array(W * H).fill(1e9), from = new Int32Array(W * H).fill(-1), closed = new Uint8Array(W * H);
+  const hf = [], hi = [];
+  const hpush = (f, i) => { let k = hf.length; hf.push(f); hi.push(i); while (k > 0) { const p = (k - 1) >> 1; if (hf[p] <= hf[k]) break; [hf[p], hf[k]] = [hf[k], hf[p]]; [hi[p], hi[k]] = [hi[k], hi[p]]; k = p; } };
+  const hpop = () => { const top = hi[0], lf = hf.pop(), li = hi.pop(); if (hf.length) { hf[0] = lf; hi[0] = li; let k = 0; for (;;) { let l = 2 * k + 1, r = l + 1, m = k; if (l < hf.length && hf[l] < hf[m]) m = l; if (r < hf.length && hf[r] < hf[m]) m = r; if (m === k) break; [hf[m], hf[k]] = [hf[k], hf[m]]; [hi[m], hi[k]] = [hi[k], hi[m]]; k = m; } } return top; };
+  const ex = g[0], ez = g[1], heur = (i) => { const dx = Math.abs((i % W) - ex), dz = Math.abs(Math.floor(i / W) - ez); return (dx + dz) + (1.414 - 2) * Math.min(dx, dz); };
+  gs[si] = 0; hpush(heur(si), si);
+  let found = false;
+  while (hf.length) {
+    const cur = hpop(); if (closed[cur]) continue; closed[cur] = 1;
+    if (cur === gi) { found = true; break; }
+    const ci = cur % W, cj = Math.floor(cur / W);
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue; const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= W || b >= H) continue;
+      const ni = b * W + a; if (N.g[ni] || closed[ni]) continue;
+      if (di && dj && (N.g[cj * W + a] || N.g[b * W + ci])) continue; // jangan potong sudut
+      const ng = gs[cur] + (di && dj ? 1.414 : 1); if (ng < gs[ni]) { gs[ni] = ng; from[ni] = cur; hpush(ng + heur(ni), ni); }
+    }
+  }
+  if (!found) return null;
+  const cells = []; for (let c = gi; c !== -1; c = from[c]) cells.push({ x: wx(c), z: wz(c) }); cells.reverse();
+  if (!navHit(gx, gz, NAV.R)) cells[cells.length - 1] = { x: gx, z: gz };
+  const pts = [{ x: sx, z: sz }].concat(cells), out = []; let a = 0;
+  while (a < pts.length - 1) { let b = pts.length - 1; while (b > a + 1 && !navLOS(pts[a].x, pts[a].z, pts[b].x, pts[b].z)) b--; out.push(pts[b]); a = b; }
+  return out;
+}
+/* dorong keluar bila (karena apa pun) posisi masuk ke rintangan: tidak ada lagi tembus/glitch */
+function navPush(p) {
+  const N = NAV, R2 = 0.3;
+  for (let it = 0; it < 2; it++) {
+    N.circles.forEach(c => { const dx = p.x - c[0], dz = p.z - c[1], d = Math.hypot(dx, dz) || 0.001, rr = c[2] + R2; if (d < rr) { p.x = c[0] + dx / d * rr; p.z = c[1] + dz / d * rr; } });
+    N.rects.forEach(r => {
+      if (p.x > r[0] - R2 && p.x < r[2] + R2 && p.z > r[1] - R2 && p.z < r[3] + R2) {
+        const l = p.x - (r[0] - R2), rt = (r[2] + R2) - p.x, u = p.z - (r[1] - R2), dn = (r[3] + R2) - p.z, m = Math.min(l, rt, u, dn);
+        if (m === l) p.x = r[0] - R2; else if (m === rt) p.x = r[2] + R2; else if (m === u) p.z = r[1] - R2; else p.z = r[3] + R2;
+      }
+    });
+  }
+  p.x = clamp(p.x, N.x0 + 0.5, N.x1 - 0.5); p.z = clamp(p.z, N.z0 + 0.5, N.z1 - 0.5);
+}
+const PATROL_SPOTS = [[6.2, 4.4], [6.6, 0.6], [5.6, -3.6], [1.0, 6.2], [-3.4, 6.2], [-6.4, 4.0], [-6.2, -3.2], [-1.2, -6.2]];

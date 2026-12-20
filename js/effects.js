@@ -50,24 +50,36 @@ function placeCloud(c) { // posisi di bidang: u searah layar-kanan, v kedalaman 
 
 /* ---------- lightning ---------- */
 const bolts = [];
-function makeBolt(from, to) {
-  const pts = [from.clone()], seg = 9;
+const WHITE_L = new T.Color('#ffffff');
+/* warna petir mengikuti mutasi / ukuran target */
+function boltPal(mutId, sz) {
+  const m = getMut(mutId);
+  if (m) {
+    const col = m.id === 'perak' ? '#e6f1ff' : m.id === 'besi' ? '#86b3ea' : m.color;
+    return { color: col, mid: '#' + new T.Color(col).lerp(WHITE_L, 0.3).getHexString(), outer: col, rainbow: !!m.anim };
+  }
+  if (sz) { const col = SIZES[sz].color; return { color: col, mid: '#' + new T.Color(col).lerp(WHITE_L, 0.35).getHexString(), outer: col, rainbow: false }; }
+  return { color: '#79a8ff', mid: '#79a8ff', outer: '#5a6cff', rainbow: false };
+}
+function makeBolt(from, to, pal) {
+  pal = pal || boltPal(null, 0);
+  const pts = [from.clone()], seg = 10;
   for (let i = 1; i < seg; i++) {
-    const t = i / seg, p = from.clone().lerp(to, t), j = (1 - t) * 0.9 + 0.2;
+    const t = i / seg, p = from.clone().lerp(to, t), j = Math.pow(1 - t, 1.3) * 0.85 + 0.04;
     p.x += rand(-j, j) * 0.7; p.z += rand(-j, j) * 0.7; pts.push(p);
   }
   pts.push(to.clone());
   const grp = new T.Group();
-  const addTube = (arr, r, color, op) => {
+  const addTube = (arr, r, color, op, hue) => {
     const geo = new T.TubeGeometry(new T.CatmullRomCurve3(arr, false, 'catmullrom', 0.1), arr.length * 3, r, 5, false);
     const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: T.AdditiveBlending, depthWrite: false, fog: false }));
-    m.renderOrder = 8; grp.add(m);
+    m.renderOrder = 8; if (pal.rainbow && hue != null) m.userData.hue = hue; grp.add(m);
   };
-  addTube(pts, 0.05, '#ffffff', 1); addTube(pts, 0.2, '#79a8ff', 0.5); addTube(pts, 0.45, '#5a6cff', 0.18);
+  addTube(pts, 0.05, '#ffffff', 1); addTube(pts, 0.2, pal.mid, 0.5, 0); addTube(pts, 0.45, pal.outer, 0.2, 0.33);
   for (let b = 0; b < 3; b++) {
     const si = 2 + Math.floor(Math.random() * 5), st = pts[si], br = [st.clone()];
     for (let k = 1; k <= 3; k++) { const q = br[k - 1].clone(); q.x += rand(-0.8, 0.8); q.y -= rand(0.4, 0.9); q.z += rand(-0.8, 0.8); br.push(q); }
-    addTube(br, 0.025, '#ffffff', 0.9); addTube(br, 0.1, '#79a8ff', 0.4);
+    addTube(br, 0.025, '#ffffff', 0.9); addTube(br, 0.1, pal.mid, 0.4, 0.15 * (b + 1));
   }
   return grp;
 }
@@ -75,27 +87,41 @@ const strikeGlow = new T.Sprite(new T.SpriteMaterial({ map: glowTex, transparent
 strikeGlow.scale.set(7, 7, 1); strikeGlow.renderOrder = 9; scene.add(strikeGlow);
 const flashEl = document.getElementById('flash');
 const LIGHT = { f: 0, timeline: [], lastStrike: null };
-function doLightning() {
-  const cs = clouds.filter(c => c.scale.x > 0.2);
-  if (!cs.length) return;
-  const cl = cs[Math.floor(Math.random() * cs.length)];
-  // target: di sekitar kebun / kolam / pohon / padang
-  let tx, tz; const r = Math.random();
-  if (r < 0.35) { tx = rand(-6, 6); tz = rand(-5, 5); }
-  else if (r < 0.5) { tx = POND.x + rand(-1, 1); tz = POND.z + rand(-1, 1); }
-  else if (r < 0.7) { const t = TREES[Math.floor(Math.random() * TREES.length)]; tx = t[0]; tz = t[1]; }
-  else { tx = rand(-12, 12); tz = rand(-8, 10); }
-  const from = new T.Vector3(tx + rand(-1.5, 1.5), cl.position.y + 0.2, tz + rand(-1.5, 1.5)), to = new T.Vector3(tx, 0.05, tz);
-  const grp = makeBolt(from, to); scene.add(grp);
-  bolts.push({ grp, t: 0, life: 0.55 });
-  strikeGlow.position.set(tx, 0.4, tz); LIGHT.lastStrike = new T.Vector3(tx, 1.2, tz);
+function rgba(hex, a) { const c = new T.Color(hex); return `rgba(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)},${a})`; }
+/* satu sambaran. target = {x, z, slot?, mut, sz} → petir turun TEPAT ke tanaman itu dengan warna mutasinya */
+function strikeAt(tg) {
+  const pal = boltPal(tg.mut, tg.sz), tx = tg.x, tz = tg.z, ty = tg.y != null ? tg.y : 0.9;
+  const from = new T.Vector3(tx + rand(-0.9, 0.9), 10.5, tz + rand(-0.9, 0.9)), to = new T.Vector3(tx, ty, tz);
+  const grp = makeBolt(from, to, pal); scene.add(grp);
+  bolts.push({ grp, t: 0, life: 0.6, rainbow: pal.rainbow });
+  strikeGlow.position.set(tx, ty * 0.6, tz); strikeGlow.material.color.set(pal.color);
+  LIGHT.lastStrike = new T.Vector3(tx, 1.4, tz); LIGHT.pal = pal;
   LIGHT.timeline = [[0, 1], [0.07, 0.25], [0.13, 1.0], [0.2, 0.3], [0.28, 0.65]]; LIGHT.t = 0;
+  flashEl.style.background = `radial-gradient(circle at 50% 42%, rgba(255,255,255,.95) 0%, ${rgba(pal.color, 0.6)} 50%, ${rgba(pal.color, 0.3)} 100%)`;
+  flashPoint.color.set(pal.color); flashHemi.color.set(pal.color); flashHemi.groundColor.set(pal.color);
   const dist = clamp(Math.hypot(tx, tz) / 16, 0, 1);
   sfxZap(1 - dist * 0.6); sfxThunder(dist, 0.12 + dist * 1.5);
-  burst(new T.Vector3(tx, 0.3, tz), '#bfe0ff', 12, 3, 1.5, 9);
-  if (Math.abs(tx) < FX && Math.abs(tz) < FZ && Math.random() < 0.18) { // petir menyambar kebun: dorongan pertumbuhan
-    plotsOfLoc().forEach(p => { if (p.unlocked && p.cropId) p.growth += 1.5; });
+  const bc = pal.rainbow ? '#ffffff' : pal.color;
+  burst(new T.Vector3(tx, ty * 0.5, tz), bc, 18, 3.4, 1.7, 9);
+  if (pal.rainbow) ['#ff4d6d', '#ffd24a', '#4dff9a', '#4db8ff', '#c04dff'].forEach(c => burst(new T.Vector3(tx, ty * 0.5, tz), c, 4, 3.2, 1.6, 9));
+  if (tg.slot != null && slots[tg.slot]) slots[tg.slot].zap = 1;
+}
+/* petir badai: utamakan tanaman mutasi/besar di kebun; sisanya jatuh ke kolam/pohon/tanah */
+function doLightning() {
+  const loc = getLoc(), plots = plotsOfLoc();
+  const cand = [];
+  plots.forEach((p, i) => { if (i < loc.plots && p.unlocked && p.cropId && (p.mutation || p.sizeTier > 0)) cand.push(i); });
+  if (cand.length && Math.random() < 0.8) {
+    const i = cand[Math.floor(Math.random() * cand.length)], p = plots[i], sp = plotPos(i, loc.plots);
+    strikeAt({ x: sp.x, z: sp.z, y: 0.8, slot: i, mut: p.mutation, sz: p.sizeTier });
+    p.growth += getCrop(p.cropId).dur * 0.04;
+    return;
   }
+  let tx, tz; const r = Math.random();
+  if (r < 0.4) { tx = POND.x + rand(-1, 1); tz = POND.z + rand(-1, 1); }
+  else if (r < 0.75) { const t = TREES[Math.floor(Math.random() * TREES.length)]; tx = t[0]; tz = t[1]; }
+  else { tx = rand(-12, 12); tz = rand(-8, 10); if (Math.abs(tx) < FX + 1 && Math.abs(tz) < FZ + 1) tx += 8; }
+  strikeAt({ x: tx, z: tz, y: 0.1, mut: null, sz: 0 });
 }
 
 /* ---------- rain ---------- */

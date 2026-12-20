@@ -152,9 +152,44 @@ const glassGroup = new T.Group(); glassGroup.visible = false; scene.add(glassGro
 const rodGroup = new T.Group(); rodGroup.visible = false; scene.add(rodGroup);
 { const rm = M('#aab4bb', { metalness: 0.8, roughness: 0.3 }); rodGroup.add(cyl(0.05, 0.03, 3.2, rm, FX + 1.4, 1.6, FZ - 0.8), ell(0.1, 0.1, 0.1, M('#70d6ff', { emissive: '#70d6ff', emissiveIntensity: 1 }), FX + 1.4, 3.25, FZ - 0.8)); }
 
+/* ---------- lampu taman: tiang + lentera, menyala otomatis saat gelap ---------- */
+const LAMP_POS = [[-6.6, 0.2], [0.2, -6.6], [-5.9, 5.9], [5.9, -5.9], [7.4, 1.6], [2.0, 7.4]];
+const LAMP_COL = '#ffc27a';
+const poolTex = canvasTex(128, 128, (x) => {
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(0.45, 'rgba(255,190,100,.35)'); g.addColorStop(1, 'rgba(255,170,80,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+});
+const LAMPS = [];
+{
+  const iron = M('#2c3035', { metalness: 0.7, roughness: 0.45 }), base = M('#8d9093', { roughness: 0.9 });
+  LAMP_POS.forEach(([x, z], i) => {
+    const g = new T.Group(); g.position.set(x, 0, z); g.scale.setScalar(0.82); scene.add(g);
+    g.add(cyl(0.3, 0.26, 0.18, base, 0, 0.09, 0, 12), cyl(0.13, 0.1, 0.34, iron, 0, 0.35, 0, 10), cyl(0.07, 0.055, 2.5, iron, 0, 1.6, 0, 10), cyl(0.15, 0.1, 0.08, iron, 0, 2.92, 0, 10));
+    const glass = new T.MeshStandardMaterial({ color: '#fff1cf', emissive: LAMP_COL, emissiveIntensity: 0, roughness: 0.3 });
+    const lant = new T.Mesh(new T.CylinderGeometry(0.2, 0.14, 0.42, 8), glass); lant.position.y = 3.18; g.add(lant);
+    const roof = new T.Mesh(new T.ConeGeometry(0.3, 0.26, 8), iron); roof.position.y = 3.52; roof.castShadow = true; g.add(roof);
+    g.add(ell(0.045, 0.045, 0.045, iron, 0, 3.69, 0));
+    const light = new T.PointLight(LAMP_COL, 0, 11, 1.7); light.position.set(0, 3.2, 0); g.add(light);
+    const halo = new T.Sprite(new T.SpriteMaterial({ map: glowTex, color: LAMP_COL, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+    halo.scale.set(2.6, 2.6, 1); halo.position.y = 3.2; g.add(halo);
+    const pool = new T.Mesh(new T.PlaneGeometry(7, 7), new T.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
+    pool.rotation.x = -Math.PI / 2; pool.position.y = 0.025; pool.renderOrder = 2; g.add(pool);
+    LAMPS.push({ g, x, z, glass, halo, pool, light, ph: i * 1.7 });
+  });
+}
+function updateLamps(t, dark) {
+  LAMPS.forEach((l, i) => {
+    const on = smooth(0.2 + i * 0.045, 0.5 + i * 0.045, dark), fl = 1 + Math.sin(t * 9 + l.ph) * 0.015 + Math.sin(t * 23 + l.ph * 2) * 0.01;
+    l.light.intensity = on * 26 * fl; l.glass.emissiveIntensity = on * 2.4 * fl;
+    l.halo.material.opacity = on * 0.85; l.pool.material.opacity = on * 0.9;
+  });
+}
+
+const locTint = new T.Color('#ffffff'); let navDirty = true;
 function applyLocation() {
   const loc = getLoc();
-  groundMat.color.set(loc.tint);
+  locTint.set(loc.tint); groundMat.color.copy(locTint); navDirty = true;
   glassGroup.visible = loc.id === 'kaca'; rodGroup.visible = loc.id === 'kilat';
   slots.forEach(s => { s.key = ''; });
 }

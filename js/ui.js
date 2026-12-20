@@ -1,10 +1,19 @@
 /* ============================ UI ============================ */
+const $ = id => document.getElementById(id);
 function showToast(msg) {
-  state.toast = { t: 2.4 };
-  document.getElementById('toastBox').innerHTML = `<div class="toast">${msg}</div>`;
+  state.toast = { t: 2.6 };
+  $('toastBox').innerHTML = `<div class="toast">${msg}</div>`;
 }
-function openModal(id) { ensureAudio(); document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function showBanner(title, sub, color) {
+  const b = $('banner'); b.style.setProperty('--bc', color || '#ffd24a');
+  b.innerHTML = `<div class="bn-in"><small>${sub || ''}</small><b>${title}</b></div>`;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+function openModal(id) { ensureAudio(); $(id).classList.add('open'); }
+function closeModal(id) { $(id).classList.remove('open'); }
+document.querySelectorAll('.modal-backdrop').forEach(el => el.addEventListener('pointerdown', e => { if (e.target === el) el.classList.remove('open'); }));
+window.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.open').forEach(el => el.classList.remove('open')); });
+
 function feedDog(secs, cost) {
   ensureAudio();
   if (state.coins < cost) return showToast('Koin belum cukup untuk pakan Bobi!');
@@ -15,12 +24,12 @@ function feedDog(secs, cost) {
   closeModal('dogModal'); save(); updateHud();
 }
 function renderLocRail() {
-  const rail = document.getElementById('locRail'); rail.innerHTML = '';
+  const rail = $('locRail'); rail.innerHTML = '';
   LOCATIONS.forEach(loc => {
     const unlocked = state.unlockedLocs.includes(loc.id);
     const btn = document.createElement('button');
-    btn.className = 'loc-btn' + (state.locId === loc.id ? ' active' : '');
-    btn.innerHTML = unlocked ? `${loc.name}<small>${loc.sub}</small>` : `🔒 ${loc.name}<small>${loc.unlockCost}</small>`;
+    btn.className = 'loc-btn' + (state.locId === loc.id ? ' active' : '') + (unlocked ? '' : ' locked');
+    btn.innerHTML = unlocked ? `${loc.name}<small>${loc.sub}</small>` : `🔒 ${loc.name}<small>${loc.unlockCost} koin</small>`;
     btn.onclick = () => {
       ensureAudio();
       if (!unlocked) {
@@ -33,66 +42,209 @@ function renderLocRail() {
     rail.appendChild(btn);
   });
 }
+
+/* ---------- gambar (diambil dari model 3D yang sama dengan di kebun) ---------- */
+function thumbHTML(o, mode, cls) {
+  const m = getMut(o.mut), c = getCrop(o.crop), mc = m ? m.color : (o.sz ? SIZES[o.sz].color : c.color);
+  return `<div class="thumb ${cls || ''}${m ? ' fx-' + m.id : ''}${o.sz ? ' sz' + o.sz : ''}" style="--mc:${mc}"><i class="halo"></i>` +
+    `<img data-c="${o.crop}" data-m="${o.mut || ''}" data-s="${o.sz || 0}" data-mode="${mode}" alt="${c.name}">` +
+    `<i class="sp a"></i><i class="sp b"></i><i class="sp c"></i><i class="sp d"></i><i class="sp e"></i></div>`;
+}
+function hydrate(root) {
+  const imgs = [...root.querySelectorAll('img[data-c]')]; let i = 0;
+  const step = () => {
+    const end = Math.min(imgs.length, i + 6);
+    for (; i < end; i++) {
+      const im = imgs[i], u = iconURL(im.dataset.c, im.dataset.m || null, +im.dataset.s, im.dataset.mode);
+      if (u) im.src = u; else { const f = document.createElement('div'); f.className = 'fallback'; f.style.background = getCrop(im.dataset.c).color; im.replaceWith(f); }
+    }
+    if (i < imgs.length) setTimeout(step, 0);
+  };
+  step();
+}
+const fmtKg = kg => (kg || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' kg';
+const dot = c => `<i class="dot" style="background:${c}"></i>`;
+
+/* ---------- benih ---------- */
+function selectCrop(id) { state.selectedCrop = id; updateHud(); save(); renderSeedGrid(); closeModal('seedModal'); }
 function renderSeedGrid() {
-  const grid = document.getElementById('seedGrid'); grid.innerHTML = '';
-  CROPS.forEach(c => {
-    const card = document.createElement('div');
-    card.className = 'seed-card' + (state.selectedCrop === c.id ? ' selected' : '');
-    card.innerHTML = `<div style="width:26px;height:26px;border-radius:50%;background:${c.color};margin:0 auto 5px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.15);"></div>${c.name}<div class="mono" style="font-size:10.5px;color:#5c5042;">${c.dur} dtk • +${c.coin}</div>`;
-    card.onclick = () => { state.selectedCrop = c.id; updateHud(); renderSeedGrid(); closeModal('seedModal'); };
-    grid.appendChild(card);
+  const grid = $('seedGrid');
+  grid.innerHTML = CROPS.map(c => {
+    const open = isCropOpen(c), sel = state.selectedCrop === c.id;
+    return `<button class="seed-card${sel ? ' selected' : ''}${open ? '' : ' locked'}" data-id="${c.id}">` +
+      thumbHTML({ crop: c.id, mut: null, sz: 0 }, 'plant', 'seed' + (open ? '' : ' silhouette')) +
+      `<b>${open ? c.name : 'Benih Rahasia'}</b><small class="mono">${open ? `${c.dur} dtk • +${c.coin}` : 'temukan lewat panen'}</small>` +
+      (open ? `<span class="cdot">${dot(c.color)}${c.cname}</span>` : '') + (c.secret && open ? '<em class="tag">Rahasia</em>' : '') + `</button>`;
+  }).join('');
+  grid.querySelectorAll('.seed-card').forEach(b => b.onclick = () => {
+    const c = getCrop(b.dataset.id);
+    if (!isCropOpen(c)) return showToast('Benih rahasia! Ada peluang kecil saat memanen (naik dengan 4 pilar)');
+    selectCrop(c.id);
   });
+  hydrate(grid);
 }
-const TIME_NAMES = ['Malam', 'Pagi', 'Siang', 'Sore'];
-function timeName() { const p = state.dayT; return p < 0.2 || p >= 0.82 ? 'Malam' : p < 0.32 ? 'Pagi' : p < 0.66 ? 'Siang' : 'Sore'; }
-function updateHud() {
-  const $ = id => document.getElementById(id);
-  $('lvlBadge').textContent = `Lv. ${state.level}`;
-  $('envBadge').textContent = `Semi • ${timeName()} • ${state.weather}`;
-  $('coinBadge').textContent = Math.floor(state.coins).toLocaleString('id-ID');
-  $('diaBadge').textContent = `${state.diamonds} ♦`;
-  $('essBadge').textContent = `${state.essence} ⚗`;
-  $('btnSeed').textContent = `Benih: ${getCrop(state.selectedCrop).name}`;
-  $('btnDog').textContent = state.dog.patrol > 0 ? `Bobi (${Math.ceil(state.dog.patrol)}d)` : 'Bobi (Tidur)';
-  $('bgmBtn').textContent = state.bgmOn ? 'Suara' : 'Mati';
+
+/* ---------- filter ---------- */
+const FILTERS = [['all', 'Semua'], ['normal', 'Normal'], ['big', 'Besar'], ['mut', 'Mutasi'], ['mutbig', 'Mutasi Besar']];
+const filterFn = f => it => f === 'all' || (f === 'normal' && !it.mut && !it.sz) || (f === 'big' && !it.mut && it.sz) || (f === 'mut' && it.mut && !it.sz) || (f === 'mutbig' && it.mut && it.sz);
+const tabsHTML = (cur, fn) => `<div class="tabs">${FILTERS.map(([k, n]) => `<button class="tab${k === cur ? ' on' : ''}" onclick="${fn}('${k}')">${n}</button>`).join('')}</div>`;
+const sorted = f => state.bag.filter(filterFn(f)).sort((a, b) => itemRank(b) - itemRank(a));
+const pillarOf = id => state.display.indexOf(id);
+
+/* ---------- tas ---------- */
+let bagFilter = 'all';
+function setBagFilter(f) { bagFilter = f; renderBag(); }
+function renderBag() {
+  const list = sorted(bagFilter), tot = state.bag.reduce((a, b) => a + b.kg, 0);
+  let h = `<div class="sumbar"><span>🎒 <b>${state.bag.length}</b>/${BAG_MAX} item</span><span>⚖ ${fmtKg(tot)}</span><span>✨ ${state.bag.filter(i => i.mut).length} mutasi</span></div>` + tabsHTML(bagFilter, 'setBagFilter');
+  if (!list.length) h += `<div class="empty">${state.bag.length ? 'Tidak ada item di kategori ini.' : 'Tas masih kosong. Tanam, siram, lalu panen dulu!'}</div>`;
+  h += '<div class="bag-list">' + list.map(it => {
+    const m = getMut(it.mut), c = getCrop(it.crop), pi = pillarOf(it.id);
+    const status = m ? `<b style="color:${m.color === '#d5dde4' ? '#7b8793' : m.color}">Mutasi ${m.name}</b> <small>(×${m.mult} koin • tier ${m.tier})</small>` : '<b>Normal</b> <small>(tanpa mutasi)</small>';
+    const warna = m ? `${dot(m.color)}${m.cname} <small>• warna asli ${dot(c.color)}${c.cname}</small>` : `${dot(c.color)}${c.cname}`;
+    const ukuran = it.sz ? `${SIZES[it.sz].name} <small>(berat ×${SIZES[it.sz].kg})</small>` : 'Normal';
+    return `<div class="bag-row${m ? ' m t' + m.tier : ''}${it.sz ? ' big' : ''}">${thumbHTML(it, 'item', 'md')}` +
+      `<div class="bi"><div class="bn">${itemName(it)} <span class="chip">${itemKind(it)}</span>${pi >= 0 ? `<span class="chip on">Pilar ${pi + 1}</span>` : ''}</div>` +
+      `<div class="bd"><span>⚖ Berat: <b>${fmtKg(it.kg)}</b></span><span>Status: ${status}</span><span>Warna: ${warna}</span><span>Ukuran: ${ukuran}</span></div></div>` +
+      `<div class="ba"><button class="btn mini" onclick="quickDisplay(${it.id})">${pi >= 0 ? 'Lepas' : 'Pajang'}</button><button class="btn mini ghost" ${pi >= 0 ? 'disabled' : ''} onclick="dropItem(${it.id})">Buang</button></div></div>`;
+  }).join('') + '</div>';
+  $('bagBody').innerHTML = h; hydrate($('bagBody'));
 }
-function parseKey(k) {
-  const crop = CROPS.find(c => k.startsWith(c.name)), mut = MUTATIONS.find(m => k.includes(' ' + m.name));
-  return { crop, mut, sz: k.includes('Raksasa') ? 2 : k.includes('Besar') ? 1 : 0 };
+function dropItem(id) {
+  if (pillarOf(id) >= 0) return;
+  const i = state.bag.findIndex(x => x.id === id); if (i < 0) return;
+  state.bag.splice(i, 1); save(); renderBag(); updateHud();
 }
-function itemBuff(k) { const { crop, mut, sz } = parseKey(k); return crop ? 0.02 + (mut ? mut.mult * 0.01 : 0) + sz * 0.03 : 0; }
-function slotBuff(i) { const k = state.display[i]; return k && state.bag[k] > 0 ? itemBuff(k) : 0; }
-function stageBuff() { return [0, 1, 2, 3].reduce((a, i) => a + slotBuff(i), 0); }
-function renderStage() {
-  const keys = Object.keys(state.bag).filter(k => state.bag[k] > 0);
-  let h = `<div style="font-size:13px;margin-bottom:8px;">Total buff koin panen: <b>+${Math.round(stageBuff() * 100)}%</b></div>`;
-  for (let i = 0; i < 4; i++) {
-    const cur = state.display[i];
-    h += `<div style="display:flex;gap:8px;align-items:center;margin:6px 0;"><b style="min-width:62px;">Pilar ${i + 1}</b><select class="btn" style="flex:1;min-width:0;" onchange="setDisplay(${i}, this.value)"><option value="">— kosong —</option>${keys.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${k} (x${state.bag[k]}) +${Math.round(itemBuff(k) * 100)}%</option>`).join('')}</select></div>`;
+function quickDisplay(id) {
+  const pi = pillarOf(id);
+  if (pi >= 0) { state.display[pi] = null; showToast(`Dilepas dari Pilar ${pi + 1}`); }
+  else {
+    let s = state.display.findIndex(x => x == null || !itemOf(x));
+    if (s < 0) { let lo = 1e9; state.display.forEach((x, k) => { const r = itemRank(itemOf(x)); if (r < lo) { lo = r; s = k; } }); }
+    state.display[s] = id; showToast(`Dipajang di Pilar ${s + 1}`); sfxCoin();
   }
-  if (!keys.length) h += '<div style="font-size:12.5px;color:var(--ink-soft);">Belum ada hasil panen. Panen dulu untuk dipajang.</div>';
-  document.getElementById('stageBody').innerHTML = h;
+  save(); renderBag(); updateHud();
 }
-function setDisplay(i, v) { state.display[i] = v || null; save(); renderStage(); sfxCoin(); }
+
+/* ---------- pajangan 4 pilar ---------- */
+let stagePick = null;
+function setStage(i, id) { state.display[i] = id; stagePick = null; save(); sfxCoin(); renderStage(); updateHud(); }
+function pickStage(i) { stagePick = i; renderStage(); }
+function pct(x) { return (x * 100).toLocaleString('id-ID', { minimumFractionDigits: x < 0.01 ? 2 : 1, maximumFractionDigits: x < 0.01 ? 2 : 1 }) + '%'; }
+function renderStage() {
+  const L = pillarLuck(), loc = getLoc(), body = $('stageBody');
+  let h = `<div class="sumbar"><span>💰 Buff koin <b>+${Math.round(stageBuff() * 100)}%</b></span><span>🍀 Keberuntungan <b>${L.toFixed(2)}</b></span></div>`;
+  if (stagePick != null) {
+    const used = new Set(state.display.filter((x, k) => k !== stagePick && x != null)), list = sorted('all').filter(it => !used.has(it.id));
+    h += `<div class="mh2"><b>Pilih untuk Pilar ${stagePick + 1}</b><button class="btn mini ghost" onclick="stagePick=null;renderStage()">Batal</button></div>`;
+    h += list.length ? '<div class="pick-grid">' + list.map(it => `<button class="pick" onclick="setStage(${stagePick},${it.id})">${thumbHTML(it, 'item', 'sm')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% • 🍀${itemLuck(it).toFixed(2)}</small></button>`).join('') + '</div>'
+      : '<div class="empty">Belum ada hasil panen untuk dipajang.</div>';
+    body.innerHTML = h; hydrate(body); return;
+  }
+  h += '<div class="pillars">';
+  for (let i = 0; i < 4; i++) {
+    const it = state.display[i] != null ? itemOf(state.display[i]) : null;
+    h += `<div class="pillar-card${it ? '' : ' empty'}"><div class="pt">Pilar ${i + 1}</div>` +
+      (it ? `${thumbHTML(it, 'item', 'md')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)} • +${Math.round(itemBuff(it) * 100)}% koin • 🍀${itemLuck(it).toFixed(2)}</small>` : '<div class="ph">＋</div><small>Kosong</small>') +
+      `<div class="pa"><button class="btn mini" onclick="pickStage(${i})">${it ? 'Ganti' : 'Pilih'}</button>${it ? `<button class="btn mini ghost" onclick="setStage(${i},null)">Lepas</button>` : ''}</div></div>`;
+  }
+  h += '</div>';
+  const now = mutOdds(loc.id, state.weather, L), base = mutOdds(loc.id, state.weather, 0);
+  h += `<div class="mh2"><b>Peluang RNG tiap tanam</b><small>${loc.name} • ${state.weather}</small></div>`;
+  h += `<div class="odds"><div class="orow head"><span>Total mutasi</span><span>${pct(mutChance(loc.id, state.weather, 0))}</span><span class="${L > 0 ? 'up' : ''}">${pct(mutChance(loc.id, state.weather, L))}</span></div>`;
+  now.forEach((o, i) => { h += `<div class="orow"><span>${dot(o.m.color)}${o.m.name} <small>T${o.m.tier}</small></span><span>${pct(base[i].p)}</span><span class="${o.p > base[i].p ? 'up' : ''}">${pct(o.p)}</span></div>`; });
+  h += `<div class="orow"><span>Besar</span><span>${pct(0.16)}</span><span>${pct(0.16 * (1 + L * 0.15))}</span></div><div class="orow"><span>Raksasa</span><span>${pct(0.04)}</span><span>${pct(0.04 * (1 + L * 0.18))}</span></div>`;
+  h += `<div class="orow"><span>Benih rahasia (saat panen)</span><span>${pct(0.015)}</span><span>${pct(0.015 * (1 + L * 0.25))}</span></div></div>`;
+  h += '<p class="note">Kolom tengah = tanpa pilar, kolom kanan = dengan pilar sekarang. Makin tinggi tier barang yang dipajang, makin besar peluang tier tinggi. Tier tinggi tetap langka, tapi tidak pernah mustahil.</p>';
+  body.innerHTML = h; hydrate(body);
+}
+
+/* ---------- pameran ---------- */
+let showFilter = 'all';
+function setShowFilter(f) { showFilter = f; renderShow(); }
+function renderShow() {
+  const list = sorted(showFilter);
+  let h = '<div class="collect">' + MUTATIONS.map(m => `<span class="cc${state.seen[m.id] ? ' got' : ''}" style="--mc:${m.color}" title="${m.name}">${dot(m.color)}${state.seen[m.id] ? m.name : '???'}</span>`).join('') + '</div>';
+  const sec = CROPS.filter(c => c.secret);
+  h += `<div class="sumbar"><span>✨ Mutasi ditemukan <b>${MUTATIONS.filter(m => state.seen[m.id]).length}/${MUTATIONS.length}</b></span><span>🔒 Rahasia <b>${sec.filter(c => state.secrets.includes(c.id)).length}/${sec.length}</b></span></div>` + tabsHTML(showFilter, 'setShowFilter');
+  h += list.length ? '<div class="show-grid">' + list.map(it => {
+    const m = getMut(it.mut);
+    return `<div class="show-card${m ? ' t' + m.tier : ''}">${thumbHTML(it, 'item', 'lg')}<b>${itemName(it)}</b><small>${fmtKg(it.kg)}</small><span class="chip${it.mut ? ' on' : ''}">${itemKind(it)}</span></div>`;
+  }).join('') + '</div>' : '<div class="empty">Belum ada yang dipamerkan di kategori ini.</div>';
+  $('labBody').innerHTML = h; hydrate($('labBody'));
+}
+
+/* ---------- HUD ---------- */
+function timeName() { const p = state.dayT; return p < 0.2 || p >= 0.8 ? 'Malam' : p < 0.34 ? 'Pagi' : p < 0.64 ? 'Siang' : 'Sore'; }
+const T_ICON = { Pagi: '🌅', Siang: '☀️', Sore: '🌇', Malam: '🌙' }, W_ICON = { Cerah: '', Berangin: '🍃', Hujan: '🌧️', 'Badai Petir': '⛈️' };
+let hudSeed = '';
+function updateHud() {
+  const tn = timeName();
+  $('lvlText').textContent = `Lv. ${state.level}`;
+  $('xpBar').style.width = Math.min(100, state.exp / (state.level * 100) * 100).toFixed(0) + '%';
+  $('envBadge').textContent = `${T_ICON[tn]} ${tn}${W_ICON[state.weather] ? ' • ' + W_ICON[state.weather] : ''} ${state.weather}`;
+  $('coinBadge').textContent = '🪙 ' + Math.floor(state.coins).toLocaleString('id-ID');
+  $('diaBadge').textContent = `💎 ${state.diamonds}`;
+  $('essBadge').textContent = `⚗️ ${state.essence}`;
+  const c = getCrop(state.selectedCrop);
+  $('seedName').textContent = c.name;
+  if (hudSeed !== c.id) { hudSeed = c.id; const u = iconURL(c.id, null, 0, 'plant'); $('seedIco').src = u || ''; $('seedIco').style.visibility = u ? 'visible' : 'hidden'; }
+  $('dogLbl').textContent = state.dog.patrol > 0 ? `Bobi ${Math.ceil(state.dog.patrol)}d` : 'Bobi';
+  $('bagCnt').textContent = state.bag.length;
+  $('bgmBtn').textContent = state.bgmOn ? '🔊' : '🔇';
+}
+
+/* ---------- panen ---------- */
 function harvestPlot(p, idx) {
-  const crop = getCrop(p.cropId), loc = getLoc();
-  const mutObj = MUTATIONS.find(m => m.id === p.mutation);
-  const sizeMult = p.sizeTier === 2 ? 2.2 : p.sizeTier === 1 ? 1.45 : 1;
-  const reward = Math.round(crop.coin * loc.coinMult * (mutObj ? mutObj.mult : 1) * sizeMult * (1 + stageBuff()));
+  const crop = getCrop(p.cropId), loc = getLoc(), m = getMut(p.mutation), sz = p.sizeTier || 0, L = pillarLuck();
+  const reward = Math.round(crop.coin * loc.coinMult * (m ? m.mult : 1) * SIZES[sz].coin * (1 + stageBuff()));
   state.coins += reward; state.exp += crop.exp;
   if (state.exp >= state.level * 100) {
     state.exp -= state.level * 100; state.level += 1; state.diamonds += 1;
     showToast(`Naik ke Level ${state.level}! +1 Berlian`);
   }
-  if (mutObj) state.essence += 1;
-  const key = `${crop.name}${mutObj ? ' ' + mutObj.name : ''}${p.sizeTier === 2 ? ' Raksasa' : p.sizeTier === 1 ? ' Besar' : ''}`;
-  state.bag[key] = (state.bag[key] || 0) + 1;
+  if (m) { state.essence += 1; state.seen[m.id] = 1; }
+  const it = makeItem(crop, m, sz);
+  if (state.bag.length >= BAG_MAX) { // tas penuh: buang item terendah yang tidak dipajang
+    let lo = null; state.bag.forEach(x => { if (pillarOf(x.id) < 0 && (!lo || itemRank(x) < itemRank(lo))) lo = x; });
+    if (lo) state.bag.splice(state.bag.indexOf(lo), 1);
+  }
+  state.bag.push(it);
   if (idx != null && slots[idx] && state.plotsByLoc[state.locId] === plotsOfLoc()) {
     const sp = plotPos(idx, getLoc().plots);
-    burst(new T.Vector3(sp.x, 1.0, sp.z), mutObj ? mutObj.color : crop.color, 16);
+    burst(new T.Vector3(sp.x, 1.0, sp.z), m ? m.color : crop.color, 16);
   }
   p.cropId = null; p.growth = 0; p.watered = false; p.mutation = null; p.sizeTier = 0;
+  const sec = rollSecret(L);
+  if (sec) {
+    state.secrets.push(sec); state.seen['s_' + sec] = 1; const sc = getCrop(sec);
+    showBanner(`Benih Rahasia: ${sc.name}!`, '🔒 RAHASIA DITEMUKAN', sc.color); sfxCoin(); setTimeout(sfxCoin, 160); setTimeout(sfxHarvest, 320);
+  } else if (m && m.tier >= 5) {
+    showBanner(`${m.name} ${crop.name}`, `✨ MUTASI TIER ${m.tier}`, m.color);
+  } else if (m || sz) {
+    showToast(`${itemName(it)} • ${fmtKg(it.kg)} • +${reward} koin`);
+  }
   sfxHarvest(); save(); updateHud();
 }
 const plotsOfLoc = () => state.plotsByLoc[state.locId];
 
+/* ---------- tombol ---------- */
+$('btnSeed').onclick = () => { renderSeedGrid(); openModal('seedModal'); };
+$('btnStage').onclick = () => { stagePick = null; renderStage(); openModal('stageModal'); };
+$('btnDog').onclick = () => openModal('dogModal');
+$('btnBag').onclick = () => { renderBag(); openModal('bagModal'); };
+$('btnLab').onclick = () => { renderShow(); openModal('labModal'); };
+$('btnWaterAll').onclick = () => {
+  ensureAudio(); let n = 0; const loc = getLoc();
+  plotsOfLoc().forEach((p, i) => {
+    if (p.unlocked && p.cropId && !p.watered) { p.watered = true; n++; const sp = plotPos(i, loc.plots); burst(new T.Vector3(sp.x, 1.4, sp.z), '#6ab7ff', 6, 0.5, 0.6, 9); }
+  });
+  if (n) { sfxWater(); showToast(`Menyiram ${n} tanaman!`); save(); }
+};
+$('btnHarvestAll').onclick = () => {
+  ensureAudio(); let n = 0;
+  plotsOfLoc().forEach((p, idx) => { if (p.unlocked && p.cropId && p.growth >= getCrop(p.cropId).dur) { harvestPlot(p, idx); n++; } });
+  if (n) showToast(`Panen massal ${n} petak selesai!`);
+};
+$('bgmBtn').onclick = () => { ensureAudio(); state.bgmOn = !state.bgmOn; setMaster(); updateHud(); };
+setTimeout(() => { const h = $('hint'); if (h) h.classList.add('gone'); }, 12000);

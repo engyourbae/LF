@@ -47,25 +47,29 @@ const goldM = M('#e8b33a', { metalness: 0.7, roughness: 0.3, emissive: '#6a4a08'
 const stageHits = pillars.map(p => p.hit);
 function updateStage(t) {
   pillars.forEach((p, i) => {
-    const raw = state.display[i], k = raw && state.bag[raw] > 0 ? raw : null;
+    const it = state.display[i] != null ? itemOf(state.display[i]) : null, k = it ? it.id : null;
     if (k !== p.key) {
-      p.key = k; if (p.item) { p.g.remove(p.item); p.item = null; }
-      if (k) {
-        const { crop, mut, sz } = parseKey(k);
-        if (crop) {
-          const b = buildPlant(crop.id, mut ? mut.id : null); b.leaves.visible = false; b.fruit.visible = true; b.fruit.scale.setScalar(0.85 * (1 + sz * 0.15));
-          b.fruit.position.y = 0; b.g.position.y = 1.2; if (b.glow) b.glow.visible = false; p.g.add(b.g); p.item = b.g;
-        }
+      p.key = k; if (p.item) { p.g.remove(p.item.g); p.item = null; }
+      if (it) {
+        const b = buildPlant(it.crop, it.mut, it.sz); b.leaves.visible = false; b.fruit.visible = true;
+        const sc = 0.85 * (1 + it.sz * 0.2); b.fruit.scale.setScalar(sc); b.fruit.position.y = 0;
+        if (b.aura) b.aura.obj.scale.setScalar(sc);
+        if (b.glow) b.glow.visible = false;
+        b.g.position.y = 1.2; p.g.add(b.g); p.item = b;
+        const gm = getMut(it.mut); p.gcol = gm ? gm.color : (SIZES[it.sz].color || '#ffd35a'); p.glow.material.color.set(p.gcol); p.prism = !!(gm && gm.anim);
       }
     }
-    const buff = k ? Math.round(itemBuff(k) * 100) : 0;
+    const buff = it ? Math.round(itemBuff(it) * 100) : 0;
     if (buff !== p.buff) {
       p.buff = buff; p.lab.visible = buff > 0;
       if (buff > 0) { if (p.tex) p.tex.dispose(); p.tex = iconTex('cost', '+' + buff + '%'); p.lab.material.map = p.tex; p.lab.material.needsUpdate = true; }
     }
-    if (p.item) { p.item.rotation.y = t * 0.8 + i; p.item.position.y = 1.2 + Math.sin(t * 2 + i) * 0.05; }
-    p.glow.material.opacity = k ? 0.35 + Math.sin(t * 2.5 + i) * 0.12 : 0;
+    if (p.item) {
+      p.item.g.rotation.y = t * 0.8 + i; p.item.g.position.y = 1.2 + Math.sin(t * 2 + i) * 0.05;
+      tickPlantFx(p.item, t, 1);
+      if (p.prism) p.glow.material.color.setHSL((t * 0.16) % 1, 1, 0.6);
+    }
+    p.glow.material.opacity = it ? 0.35 + Math.sin(t * 2.5 + i) * 0.12 : 0;
     p.lab.position.y = 2.35 + Math.sin(t * 2 + i) * 0.05;
   });
 }
-

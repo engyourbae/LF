@@ -28,6 +28,11 @@ sun.castShadow = true; sun.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 102
 Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 80 });
 sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
+const moon = new T.DirectionalLight('#8fa8ff', 0);
+moon.castShadow = !coarse; moon.shadow.mapSize.set(1024, 1024);
+Object.assign(moon.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 80 });
+moon.shadow.camera.updateProjectionMatrix(); moon.shadow.bias = -0.0005; moon.shadow.normalBias = 0.04;
+scene.add(moon, moon.target);
 const flashHemi = new T.HemisphereLight('#cfe0ff', '#8da8ff', 0); scene.add(flashHemi);
 const flashPoint = new T.PointLight('#a9c8ff', 0, 40, 1.6); scene.add(flashPoint);
 
