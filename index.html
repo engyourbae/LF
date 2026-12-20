@@ -44,52 +44,58 @@
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
+  <div id="tint"></div>
   <div id="flash"></div>
 
   <header>
     <div class="hg">
-      <div class="pill glass display" style="font-size:calc(var(--fs) + 2px);"><span class="title-full">Luti'O Farmstead</span><span class="title-short">Luti'O</span></div>
-      <div class="pill glass mono" id="lvlBadge">Lv. 1</div>
+      <div class="pill glass display brand"><span class="title-full">Luti'O Farmstead</span><span class="title-short">Luti'O</span></div>
+      <div class="pill glass mono lvl"><span id="lvlText">Lv. 1</span><i class="xp"><b id="xpBar"></b></i></div>
     </div>
     <div class="hg r">
-      <div class="pill glass mono" id="envBadge">Semi • Siang • Cerah</div>
-      <div class="pill glass mono" id="coinBadge">250</div>
-      <div class="pill glass mono" id="diaBadge">2 ♦</div>
-      <div class="pill glass mono" id="essBadge">5 ⚗</div>
-      <button class="btn" id="bgmBtn" title="Suara">Suara</button>
+      <div class="pill glass mono" id="envBadge">☀️ Siang Cerah</div>
+      <div class="pill glass mono" id="coinBadge">🪙 250</div>
+      <div class="pill glass mono" id="diaBadge">💎 2</div>
+      <div class="pill glass mono" id="essBadge">⚗️ 5</div>
+      <button class="btn round" id="bgmBtn" title="Suara">🔊</button>
     </div>
   </header>
 
   <nav class="loc-rail" id="locRail"></nav>
   <div id="toastBox"></div>
+  <div id="banner"></div>
+  <div id="hint" class="glass">👆 Tahan &amp; seret di atas petak untuk menanam, menyiram, dan memanen sekaligus (mouse: klik kiri + seret)</div>
 
   <div class="dock glass">
-    <button class="btn" id="btnDog">Bobi (Tidur)</button>
-    <button class="btn" id="btnStage">Pajangan</button>
-    <button class="btn" id="btnLab">Lab Luti'O</button>
-    <button class="btn" id="btnWaterAll">Siram</button>
-    <button class="btn btn-primary" id="btnHarvestAll">Panen</button>
-    <button class="btn btn-amber" id="btnSeed">Benih: Terong</button>
+    <button class="dbtn" id="btnDog"><span class="ic">🐕</span><span id="dogLbl">Bobi</span></button>
+    <button class="dbtn" id="btnBag"><span class="ic">🎒<em id="bagCnt" class="cnt">0</em></span><span>Tas</span></button>
+    <button class="dbtn" id="btnLab"><span class="ic">🏛️</span><span>Pameran</span></button>
+    <button class="dbtn" id="btnStage"><span class="ic">🏺</span><span>Pajangan</span></button>
+    <span class="sep"></span>
+    <button class="dbtn" id="btnWaterAll"><span class="ic">💧</span><span>Siram</span></button>
+    <button class="dbtn primary" id="btnHarvestAll"><span class="ic">🧺</span><span>Panen</span></button>
+    <button class="dbtn amber seedbtn" id="btnSeed"><img id="seedIco" alt=""><span class="sl"><small>Benih</small><b id="seedName">Terong</b></span></button>
   </div>
 
   <div class="modal-backdrop" id="seedModal">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 class="display" style="margin:0;">Pilih Benih</h3>
-        <button class="btn" onclick="closeModal('seedModal')">Tutup</button>
-      </div>
+      <div class="mh"><h3 class="display">🌱 Pilih Benih</h3><button class="x" onclick="closeModal('seedModal')">✕</button></div>
       <div class="seed-grid" id="seedGrid"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="bagModal">
+    <div class="modal wide">
+      <div class="mh"><h3 class="display">🎒 Tas Hasil Panen</h3><button class="x" onclick="closeModal('bagModal')">✕</button></div>
+      <div id="bagBody"></div>
     </div>
   </div>
 
   <div class="modal-backdrop" id="dogModal">
     <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 class="display" style="margin:0;">Pakan & Patroli Bobi</h3>
-        <button class="btn" onclick="closeModal('dogModal')">Tutup</button>
-      </div>
-      <p style="font-size:13px;color:var(--ink-soft);">Beri makan Bobi agar ia berpatroli dengan 4 kaki dan mengejar hama otomatis.</p>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <div class="mh"><h3 class="display">🐕 Pakan &amp; Patroli Bobi</h3><button class="x" onclick="closeModal('dogModal')">✕</button></div>
+      <p class="note">Beri makan Bobi agar ia berpatroli dengan 4 kaki dan mengejar hama otomatis. Bobi memilih jalur terdekat yang bebas rintangan.</p>
+      <div class="row">
         <button class="btn btn-amber" onclick="feedDog(60, 40)">Paha Ayam (60 dtk • 40 koin)</button>
         <button class="btn btn-primary" onclick="feedDog(180, 100)">Daging Spesial (180 dtk • 100 koin)</button>
       </div>
@@ -97,24 +103,18 @@
   </div>
 
   <div class="modal-backdrop" id="stageModal">
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 class="display" style="margin:0;">Panggung Pajangan 2×2</h3>
-        <button class="btn" onclick="closeModal('stageModal')">Tutup</button>
-      </div>
-      <p style="font-size:13px;color:var(--ink-soft);">Pajang hasil panen terbaik di 4 pilar tengah ladang untuk pengali (buff) koin setiap panen.</p>
+    <div class="modal wide">
+      <div class="mh"><h3 class="display">🏺 Panggung Pajangan 2×2</h3><button class="x" onclick="closeModal('stageModal')">✕</button></div>
+      <p class="note">Pajang hasil panen di 4 pilar tengah ladang: memberi buff koin dan menaikkan peluang mutasi tier tinggi.</p>
       <div id="stageBody"></div>
     </div>
   </div>
 
   <div class="modal-backdrop" id="labModal">
-    <div class="modal">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 class="display" style="margin:0;">Laboratorium Pameran Luti'O</h3>
-        <button class="btn" onclick="closeModal('labModal')">Tutup</button>
-      </div>
-      <p style="font-size:13px;color:var(--ink-soft);">Panggung khusus untuk memamerkan sayur/buah hasil mutasi dan ukuran besar.</p>
-      <div id="labSummary" style="padding:12px;border-radius:14px;background:#eef5e2;font-size:13px;"></div>
+    <div class="modal wide">
+      <div class="mh"><h3 class="display">🏛️ Pameran Luti'O</h3><button class="x" onclick="closeModal('labModal')">✕</button></div>
+      <p class="note">Etalase sayur &amp; buah hasil panenmu lengkap dengan efeknya: normal, besar, mutasi, sampai mutasi besar.</p>
+      <div id="labBody"></div>
     </div>
   </div>
 
