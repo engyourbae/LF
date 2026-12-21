@@ -15,3 +15,6 @@ html .modal { background: #fbf6e9; border: 2px solid #8d7a55; }
 html .modal .mh h3, html .sumbar span { color: #1f1912; }
 html .sumbar span, html .chip, html .bd > span { background: #f1e9d4; border-radius: 8px; padding: 3px 7px; }
 html .ico { opacity: 1; }
+
+/* v6.1: petunjuk "Tahan & seret" harus bisa hilang lagi (aturan opacity di atas sempat menimpanya) */
+html #hint.glass.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s ease, visibility 0s linear .4s; }
