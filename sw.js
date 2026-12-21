@@ -1,8 +1,8 @@
-const CACHE_NAME = 'lutio-farmstead-v12';
+const CACHE_NAME = 'lutio-farmstead-v13';
 const ASSETS = [
-  './', './index.html', './manifest.json', './css/style.css', './css/extras.css', './css/shop.css', './css/maps.css', './css/v1.css', './css/v2.css', './css/v3.css', './css/v4.css',
+  './', './index.html', './manifest.json', './css/style.css', './css/extras.css', './css/shop.css', './css/maps.css', './css/v1.css', './css/v2.css', './css/v3.css', './css/v4.css', './css/v5.css',
   './js/boot.js', './js/config.js', './js/audio.js', './js/icons.js', './js/ui.js', './js/engine.js', './js/crops.js', './js/crops2.js',
-  './js/world.js', './js/plots.js', './js/effects.js', './js/creatures.js', './js/mutcloud.js', './js/screen.js', './js/game.js', './js/ext.js', './js/grades.js', './js/missions.js', './js/bobiup.js', './js/shop.js', './js/maps.js', './js/map_ladang.js', './js/map_pantai.js', './js/map_salju.js', './js/map_kristal.js', './js/prismatic.js', './js/perf.js', './js/v1.js', './js/v2.js', './js/v3.js', './js/v4.js',
+  './js/world.js', './js/plots.js', './js/effects.js', './js/creatures.js', './js/mutcloud.js', './js/screen.js', './js/game.js', './js/ext.js', './js/grades.js', './js/missions.js', './js/bobiup.js', './js/shop.js', './js/maps.js', './js/map_ladang.js', './js/map_pantai.js', './js/map_salju.js', './js/map_kristal.js', './js/prismatic.js', './js/perf.js', './js/v1.js', './js/v2.js', './js/v3.js', './js/v4.js', './js/v5.js',
   './vendor/three.min.js', './assets/favicon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/og-image.jpg'
 ];
 
