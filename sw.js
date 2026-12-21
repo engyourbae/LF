@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lutio-farmstead-v10';
+const CACHE_NAME = 'lutio-farmstead-v11';
 const ASSETS = [
   './', './index.html', './manifest.json', './css/style.css', './css/extras.css', './css/shop.css', './css/maps.css', './css/v1.css', './css/v2.css', './css/v3.css',
   './js/boot.js', './js/config.js', './js/audio.js', './js/icons.js', './js/ui.js', './js/engine.js', './js/crops.js', './js/crops2.js',
