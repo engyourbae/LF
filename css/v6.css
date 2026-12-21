@@ -18,3 +18,11 @@ html .ico { opacity: 1; }
 
 /* v6.1: petunjuk "Tahan & seret" harus bisa hilang lagi (aturan opacity di atas sempat menimpanya) */
 html #hint.glass.gone { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .4s ease, visibility 0s linear .4s; }
+
+/* v7.1: notifikasi kembali kaca; warna kaca gelap supaya tulisan putih tetap jelas di latar terang */
+html .toast, html #banner .bn-in {
+  background: linear-gradient(135deg, rgba(34, 62, 48, .74), rgba(12, 28, 20, .66));
+  border: 1px solid rgba(255, 255, 255, .65); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+  box-shadow: 0 8px 24px rgba(8, 20, 12, .35), inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 14px rgba(255, 255, 255, .12);
+  backdrop-filter: blur(14px) saturate(1.5) !important; -webkit-backdrop-filter: blur(14px) saturate(1.5) !important; }
+html .toast { font-size: max(13px, 1em); }
